@@ -7,7 +7,7 @@ const guideSteps = [
   {
     icon: SlidersHorizontal,
     title: "Explora el catálogo",
-    description: "Busca por nombre o filtra por número de jugadores, duración, complejidad, categoría y mecánica.",
+    description: "Busca por nombre o filtra por número de jugadores, duración, complejidad, categoría y mecánica. Usamos la ficha de BoardGameGeek como referencia cuando existe y mantenemos fichas propias para los productos que no tienen una.",
   },
   {
     icon: Tags,
@@ -46,15 +46,15 @@ export function AboutLudoRadar() {
       <main className="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-12 sm:pb-14 lg:px-8">
         <section
           aria-labelledby="about-ludo-radar-title"
-          className="grid items-center gap-8 rounded-2xl border border-fuchsia-400/20 bg-linear-to-br from-fuchsia-950/50 to-neutral-950 p-6 sm:p-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12 lg:p-12"
+          className="grid items-center gap-8 rounded-2xl border border-fuchsia-400/20 bg-linear-to-br from-fuchsia-950/50 to-neutral-950 p-5 sm:p-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12 lg:p-12"
         >
           <div>
-            <h1 ref={headingRef} id="about-ludo-radar-title" tabIndex={-1} className="text-3xl font-bold tracking-tight sm:text-5xl">
+            <h1 ref={headingRef} id="about-ludo-radar-title" tabIndex={-1} className="text-3xl font-bold tracking-tight max-[359px]:text-2xl sm:text-5xl">
               ¿Qué es <span className="text-fuchsia-200">Ludo Radar</span>?
             </h1>
-            <p className="mt-4 max-w-xl leading-7 text-neutral-300 sm:text-lg">
-              Ludo Radar te ayuda a descubrir juegos de mesa y a encontrar dónde comprarlos en México.
-              Describe con tus propias palabras lo que quieres jugar para recibir sugerencias del catálogo.
+            <p className="mt-4 max-w-xl leading-7 text-neutral-300 max-[359px]:leading-6 sm:text-lg">
+              Ludo Radar es una base de datos de juegos de mesa, una herramienta para descubrir qué jugar y un comparador
+              de precios y disponibilidad en tiendas de México.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
@@ -71,6 +71,10 @@ export function AboutLudoRadar() {
                 Explorar catálogo
               </Link>
             </div>
+            <p className="mt-3 text-sm leading-6 text-neutral-300">
+              El catálogo reúne <strong className="font-semibold text-white">alrededor de 11,000 productos</strong> y
+              tenemos registradas <strong className="font-semibold text-white">89 tiendas activas</strong>.
+            </p>
           </div>
 
           <figure className="rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-5 sm:p-6">
@@ -81,6 +85,9 @@ export function AboutLudoRadar() {
             <blockquote className="mt-3 text-lg leading-relaxed text-neutral-100 sm:text-xl">
               «Busco un juego cooperativo para 4 personas que dure menos de una hora.»
             </blockquote>
+            <p className="mt-3 text-sm leading-6 text-neutral-300">
+              Describe con tus propias palabras lo que quieres jugar para recibir sugerencias del catálogo.
+            </p>
           </figure>
         </section>
 

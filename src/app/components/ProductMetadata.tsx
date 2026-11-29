@@ -76,7 +76,7 @@ export function RouteMetadata() {
     if (/^\/que-es-ludo-radar\/?$/i.test(pathname)) {
       applyPageMetadata({
         title: "¿Qué es Ludo Radar?",
-        description: "Descubre cómo encontrar juegos de mesa, comparar precios y disponibilidad en tiendas de México y comprar directamente en la tienda que elijas.",
+        description: "Explora la base de datos de juegos de mesa de Ludo Radar, descubre qué jugar y compara precios y disponibilidad en tiendas de México.",
         canonicalPath: "/que-es-ludo-radar",
       }, true);
       return;
