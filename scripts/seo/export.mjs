@@ -17,7 +17,7 @@ export async function fetchSeoExport({ apiOrigin, fetchImpl = fetch, sleepImpl =
   const references = new Set();
   const stats = { games: 0, offers: 0, related: 0, expansions: 0, batches: 0, serializedBytes: 0 };
   let afterId = 0;
-  let limit = 200;
+  let limit = 50;
   let floorRetries = 0;
   let maxId;
   try {
