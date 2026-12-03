@@ -64,8 +64,8 @@ export function AboutLudoRadar() {
             </h1>
             <div className="mt-4 max-w-xl space-y-3 text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
               <p>
-                Creemos que detrás de cada juego de mesa hay una experiencia por descubrir, una historia por contar y grandes momentos por compartir.
-                Con tantos juegos disponibles, encontrar el indicado puede tomar tiempo.
+                Creemos que detrás de cada juego de mesa hay una experiencia por descubrir, una historia por contar y grandes momentos por compartir,
+                y con tantos juegos disponibles, encontrar el indicado puede tomar tiempo.
               </p>
               <p>
                 Ludo Radar reúne una base de datos de juegos de mesa, herramientas para descubrir qué jugar y un comparador de precios y
@@ -129,7 +129,7 @@ export function AboutLudoRadar() {
             </h2>
             <p className="mt-2 font-medium text-fuchsia-200">¡Lo quiero ya!</p>
             <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
-              Ludo Radar es un comparador de precios de juegos de mesa en México. En la ficha del juego puedes ver qué tiendas especializadas
+              Ludo Radar incluye un comparador de precios de juegos de mesa en México. En la ficha del juego puedes ver qué tiendas especializadas
               lo ofrecen y consultar el precio y la disponibilidad de cada oferta.
               Abre la oferta que te interese y confirma el precio final y el envío al comprar directamente en la tienda.
             </p>
