@@ -33,7 +33,7 @@ async function fixture(t) {
     requests++;
     const url = new URL(value), after = Number(url.searchParams.get("after_id"));
     return new Response(JSON.stringify(url.pathname === "/api/front-page" ? { data: [{ products: [item] }] } : {
-      data: after === 0 ? [item] : [], meta: { export_version: 2, max_id: 1, count: after === 0 ? 1 : 0, limit: 200,
+      data: after === 0 ? [item] : [], meta: { export_version: 2, max_id: 1, count: after === 0 ? 1 : 0, limit: 50,
         pagination: "keyset", after_id: after, next_after_id: 1 },
     }));
   };

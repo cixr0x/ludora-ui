@@ -33,9 +33,9 @@ test("compiled publications reconcile significant changes, removals and exact si
         else if (url.pathname === "/api/items/prerender") {
           const after = Number(url.searchParams.get("after_id"));
           const available = failure === "empty" ? [] : records;
-          const data = after === 0 ? available.slice(0, failure === "partial" ? 20 : 200) : [];
+          const data = after === 0 ? available.slice(0, failure === "partial" ? 20 : 50) : [];
           envelope = { data, meta: { export_version: 2, max_id: available.at(-1)?.id ?? 0, count: data.length,
-            limit: 200, pagination: "keyset", after_id: after, next_after_id: data.at(-1)?.id ?? after } };
+            limit: 50, pagination: "keyset", after_id: after, next_after_id: data.at(-1)?.id ?? after } };
         } else throw new Error("Unexpected worker API request");
         response.writeHead(200, { "Content-Type": "application/json" }); response.end(JSON.stringify(envelope));
       } else {

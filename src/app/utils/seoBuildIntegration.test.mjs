@@ -27,7 +27,7 @@ test("a retained self-contained renderer refreshes real HTML without recompiling
     else if (url.pathname === "/api/items/prerender") {
       const after = Number(url.searchParams.get("after_id"));
       const data = after === 0 ? [item] : [];
-      envelope = { data, meta: { export_version: 2, max_id: 1, count: data.length, limit: 200,
+      envelope = { data, meta: { export_version: 2, max_id: 1, count: data.length, limit: 50,
         pagination: "keyset", after_id: after, next_after_id: 1 } };
     } else { response.writeHead(500); response.end(); return; }
     response.writeHead(200, { "Content-Type": "application/json" }); response.end(JSON.stringify(envelope));
