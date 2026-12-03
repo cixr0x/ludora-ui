@@ -7,6 +7,7 @@ import { canonicalFile, contentFingerprint, reconcilePages } from "./seo/manifes
 import { fileHash, publishGeneration, pruneManagedState, readLiveGeneration, readVerifiedRuntime, requireLease, withGenerationLock, writeJsonAtomic } from "./seo/publish.mjs";
 import { robotsDocument, sitemapDocument } from "./seo-output.mjs";
 import { selectFeaturedGames } from "../src/app/utils/homePrerender.js";
+import { ABOUT_PAGE_METADATA } from "../src/app/utils/siteSeo.js";
 import { buildCatalogIndex, catalogPageDescriptors, catalogPageModel, categoryPath, CATALOG_PAGE_SIZE } from "../src/app/utils/catalogSeo.js";
 import { captureBaseIdentity } from "./seo/base.mjs";
 import { checkedDirectory } from "./seo/paths.mjs";
@@ -81,7 +82,10 @@ async function executeGeneration(config) {
     const catalogIndex = buildCatalogIndex(exported.items);
     const catalogMs = Math.round(performance.now() - renderStart);
     const publishedAt = now();
+    const about = renderer.renderAboutDocument({ template, siteUrl: release.siteUrl });
+    if (about.canonicalPath !== ABOUT_PAGE_METADATA.canonicalPath) throw new Error("About renderer changed canonical path");
     const candidates = [{ canonicalPath: "/", fingerprint: contentFingerprint({ featuredGames, siteUrl: release.siteUrl, indexingEnabled: release.indexingEnabled }) }];
+    candidates.push({ canonicalPath: about.canonicalPath, fingerprint: contentFingerprint({ document: about.document }) });
     for (const summary of exported.items) {
       checkDeadline();
       const item = await exported.readItem(summary.id);
@@ -131,6 +135,7 @@ async function executeGeneration(config) {
         let document;
         const pagePublishedAt = manifest.pages[candidate.canonicalPath].lastmod;
         if (candidate.canonicalPath === "/") document = renderer.renderHomepageDocument({ featuredGames, template, publishedAt: pagePublishedAt });
+        else if (candidate.canonicalPath === about.canonicalPath) document = about.document;
         else if (candidate.descriptor) {
           const model = { ...catalogPageModel(catalogIndex, candidate.descriptor), indexingEnabled: release.indexingEnabled };
           const rendered = renderer.renderCatalogDocument({ model, template, siteUrl: release.siteUrl });

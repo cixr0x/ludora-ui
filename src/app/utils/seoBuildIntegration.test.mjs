@@ -42,6 +42,8 @@ test("a retained self-contained renderer refreshes real HTML without recompiling
     const initialPublic = await realpath(env.LUDORA_SEO_LIVE_PATH);
     assert.match(await readFile(join(initialPublic, "juegos-de-mesa.html"), "utf8"), /Fixture Game/);
     assert.match(await readFile(join(initialPublic, "categorias.html"), "utf8"), /Categorías de juegos de mesa/);
+    const initialAbout = await readFile(join(initialPublic, "que-es-ludo-radar.html"), "utf8");
+    assert.match(initialAbout, /<meta name="robots" content="noindex, nofollow"/);
     const manifest = JSON.parse(await readFile(join(initialPublic, "..", "manifest.json"), "utf8"));
     const releasePath = join(manifest.runtimeDirectory, "release.json");
     const releaseHash = await fileHash(releasePath);
@@ -64,13 +66,14 @@ test("a retained self-contained renderer refreshes real HTML without recompiling
     assert.doesNotMatch(visibleText(document), /Desde \$425\.00 MXN, sin envío/);
     assert.equal(jsonScript(document, "product-structured-data")["@graph"][0].offers[0].price, 425);
     assert.match(document, /noindex, nofollow/);
+    assert.equal(await readFile(join(nextPublic, "que-es-ludo-radar.html"), "utf8"), initialAbout);
     assert.doesNotMatch(await readFile(join(nextPublic, "sitemap.xml"), "utf8"), /<url>/, "blocked builds have no indexable sitemap entries");
     assert.equal(await fileHash(releasePath), releaseHash);
     assert.equal(await fileHash(join(manifest.runtimeDirectory, "refresh-worker.mjs")), workerHash);
     assert.equal(requests.every(path => ["/api/front-page", "/api/items/prerender"].includes(path)), true);
     const completed = JSON.parse(refreshed.output.trim().split("\n").at(-1));
     assert.equal(completed.rendered, 2);
-    assert.equal(completed.reused, 2);
+    assert.equal(completed.reused, 3);
     assert.ok(completed.fetchMs >= 0 && completed.renderMs > 0 && completed.catalogMs >= 0 && completed.prepareMs >= 0 && completed.graphMs >= 0);
     t.diagnostic(JSON.stringify({ fetchMs: completed.fetchMs, catalogMs: completed.catalogMs, prepareMs: completed.prepareMs,
       graphMs: completed.graphMs, renderMs: completed.renderMs, peakRssBytes: completed.peakRssBytes, rendered: completed.rendered, reused: completed.reused }));

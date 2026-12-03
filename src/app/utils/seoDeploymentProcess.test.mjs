@@ -57,7 +57,8 @@ test("bundled launcher starts a fresh capped heap, acquires its own lease and lo
       await writeFile(join(outputDirectory, "static/index.html"), template);
       await writeFile(join(outputDirectory, "entry-server.mjs"), `
         const html=(template,path,body)=>template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx'+path+'"').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
-        export function renderHomepageDocument({template}) {return html(template,'/','<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a>')}
+        export function renderHomepageDocument({template}) {return html(template,'/','<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a><a href="/que-es-ludo-radar">about</a>')}
+        export function renderAboutDocument({template}) {return {canonicalPath:'/que-es-ludo-radar',document:html(template,'/que-es-ludo-radar','About')}}
         export function renderCatalogDocument({template,model}) {return {canonicalPath:model.canonicalPath,document:html(template,model.canonicalPath,'<a href="/game/1/game">Game</a>')}}
         export function renderProductDocument({template,item}) {return {canonicalPath:item.canonical_path,document:html(template,item.canonical_path,'Game')}}
       `);
@@ -86,7 +87,7 @@ test("bundled launcher starts a fresh capped heap, acquires its own lease and lo
   // V8's young-generation allowance differs on local Node 24/Windows. Production is Node 18.
   if (process.versions.node.startsWith("18.")) assert.ok(receipt.process.heapLimitBytes < 320 * 1024 * 1024);
   if (process.platform === "linux") { assert.ok(receipt.process.holderPid > 0); assert.equal(receipt.process.cgroup, receipt.process.holderCgroup); }
-  assert.equal(receipt.rendered, 4); assert.equal(receipt.reused, 0); assert.equal(requests, 3);
+  assert.equal(receipt.rendered, 5); assert.equal(receipt.reused, 0); assert.equal(requests, 3);
   await assert.rejects(access(livePath), { code: "ENOENT" });
   // A bare deployment checkout has no compiler or node_modules; the fresh process succeeded anyway.
   await assert.rejects(access(join(projectRoot, "scripts/seo/compile.mjs")), { code: "ENOENT" });

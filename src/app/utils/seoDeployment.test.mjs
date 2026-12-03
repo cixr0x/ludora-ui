@@ -20,7 +20,8 @@ async function fixture(t) {
   await writeFile(join(runtimeDirectory, "template.html"), '<meta name="robots" content="index, follow" /><link rel="canonical" href="https://www.ludoradar.mx/" /><div id="root"></div>');
   await writeFile(join(runtimeDirectory, "entry-server.mjs"), `
     const html = (template,path,body) => template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx'+path+'"').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
-    export function renderHomepageDocument({template}) { return html(template,'/','<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a>'); }
+    export function renderHomepageDocument({template}) { return html(template,'/','<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a><a href="/que-es-ludo-radar">about</a>'); }
+    export function renderAboutDocument({template}) { return {canonicalPath:'/que-es-ludo-radar',document:html(template,'/que-es-ludo-radar','About')}; }
     export function renderCatalogDocument({template,model}) { return {canonicalPath:model.canonicalPath,document:html(template,model.canonicalPath,(model.items??[]).map(item=>'<a href="'+item.canonicalPath+'">game</a>').join(''))}; }
     export function renderProductDocument({template,item,publishedAt}) { return {canonicalPath:item.canonical_path,document:html(template,item.canonical_path,publishedAt)}; }
   `);
@@ -50,7 +51,7 @@ test("a cold stage requires a genuine lease, generates every page and never publ
   await assert.rejects(() => worker.generateSeoStage({ ...staged, lease: { active: true, lockPath: config.lockPath } }), /active shared lock/);
   const result = await withGenerationLock(config.lockPath, lease => worker.generateSeoStage({ ...staged, lease }));
   assert.equal(result.status, "generated");
-  assert.equal(result.rendered, 4);
+  assert.equal(result.rendered, 5);
   assert.equal(result.reused, 0);
   assert.equal(await realpath(config.livePath), previous);
   assert.equal(await readFile(join(stageDirectory, "public/game/1/game.html"), "utf8"), await readFile(join(previous, "game/1/game.html"), "utf8"), "cold rendering preserves significant publication time");
@@ -106,7 +107,7 @@ test("cold staging permits a complete generation just before its 1440-second tot
   config.fetchImpl = (...args) => { elapsedMs = 1439999; return fetchImpl(...args); };
   const result = await deployment.stageDeployment(config, { id, stageId }, deps);
   assert.equal(result.status, "generated");
-  assert.equal(result.rendered, 4);
+  assert.equal(result.rendered, 5);
   assert.equal(result.publicationCompleted, false);
   assert.equal(await realpath(config.livePath), previous);
   await access(join(result.attemptDirectory, "generated.json"));

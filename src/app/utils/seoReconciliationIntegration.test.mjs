@@ -54,6 +54,14 @@ test("compiled publications reconcile significant changes, removals and exact si
     assert.equal(build.code, 0, build.output.slice(-6000));
     let previous = await inspectPublication(livePath, origin);
     const firstDate = previous.manifest.publishedAt;
+    const about = "/que-es-ludo-radar";
+    assert.equal(previous.manifest.pages[about]?.lastmod, firstDate);
+    assert.match(previous.sitemap, /<loc>https:\/\/www\.ludoradar\.mx\/que-es-ludo-radar<\/loc>/);
+    const aboutDocument = await documentAt(origin, about);
+    assert.match(aboutDocument, /<title>¿Qué es Ludo Radar\? \| Comparador de precios de juegos de mesa<\/title>/);
+    assert.match(aboutDocument, /<meta name="description" content="Descubre juegos de mesa y compara precios en más de 80 tiendas de México\. Encuentra disponibilidad, ofertas y dónde comprar tus juegos favoritos con Ludo Radar\."/);
+    assert.match(visibleText(aboutDocument), /Ludo Radar incluye un poderoso comparador de precios de juegos de mesa en México/);
+    assert.match(aboutDocument, /href="\/search\?ludoscopio=open"/);
     const runtimeDirectory = previous.manifest.runtimeDirectory;
     const runtimeHash = await fileHash(join(runtimeDirectory, "release.json"));
     const runner = join(root, "refresh-seo.mjs");

@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import type { GameDetail } from "../data/games";
 import { productSeoMetadata } from "../utils/productSeo.js";
 import {
+  ABOUT_PAGE_METADATA,
   DEFAULT_SITE_URL,
   HOME_DESCRIPTION,
   HOME_TITLE,
@@ -74,11 +75,7 @@ export function RouteMetadata() {
   useEffect(() => {
     if (/^\/(?:game|juegos-de-mesa|categorias|categoria)(?:\/|$)/.test(pathname)) return;
     if (/^\/que-es-ludo-radar\/?$/i.test(pathname)) {
-      applyPageMetadata({
-        title: "¿Qué es Ludo Radar? | Comparador de precios de juegos de mesa",
-        description: "Descubre juegos de mesa y compara precios en más de 80 tiendas de México. Encuentra disponibilidad, ofertas y dónde comprar tus juegos favoritos con Ludo Radar.",
-        canonicalPath: "/que-es-ludo-radar",
-      }, true);
+      applyPageMetadata(ABOUT_PAGE_METADATA, true);
       return;
     }
     if (pathname === "/") resetProductMetadata();
