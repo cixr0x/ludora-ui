@@ -117,6 +117,11 @@ export type ApiSearchResultItem = Pick<
   | "item_type"
   | "parent_item_id"
   | "is_expansion"
+  | "min_players"
+  | "max_players"
+  | "min_minutes"
+  | "max_minutes"
+  | "complexity"
 >;
 
 export type ApiFrontPageItem = Pick<
