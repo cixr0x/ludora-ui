@@ -1,34 +1,14 @@
 import { ArrowLeft, ArrowRight, CirclePlay, Compass, Search, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { SiteHeader } from "../components/SiteHeader";
 
-const API_BASE_URL = ((import.meta.env.VITE_LUDORA_API_URL as string | undefined) ?? "").replace(/\/$/, "");
-const formatCount = new Intl.NumberFormat("es-MX");
-
-interface FrontPageStats {
-  catalogProductCount?: number;
-  trackedStoreCount?: number;
-}
-
-function parseCount(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
-}
-
-async function loadFrontPageStats(signal: AbortSignal): Promise<FrontPageStats> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/front-page`, { signal });
-    if (!response.ok) return {};
-
-    const payload: { meta?: { catalog_product_count?: unknown; tracked_store_count?: unknown } } | null = await response.json();
-    return {
-      catalogProductCount: parseCount(payload?.meta?.catalog_product_count),
-      trackedStoreCount: parseCount(payload?.meta?.tracked_store_count),
-    };
-  } catch {
-    return {};
-  }
-}
+const discoveryTools = [
+  { name: "En tus palabras", description: "Describe lo que se te antoja jugar." },
+  { name: "Si te gustó…", description: "Encuentra otro juego como tu favorito." },
+  { name: "La Mezcladora", description: "Combina las mecánicas de dos o tres juegos." },
+  { name: "Brújula de mesa", description: "Responde cuatro preguntas sobre tu próxima partida." },
+];
 
 const guideSteps = [
   {
@@ -53,18 +33,9 @@ const guideSteps = [
 
 export function AboutLudoRadar() {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [{ catalogProductCount, trackedStoreCount }, setStats] = useState<FrontPageStats>({});
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadFrontPageStats(controller.signal).then(stats => {
-      if (!controller.signal.aborted) setStats(stats);
-    });
-    return () => controller.abort();
   }, []);
 
   return (
@@ -85,31 +56,13 @@ export function AboutLudoRadar() {
       <main className="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-12 sm:pb-14 lg:px-8">
         <section
           aria-labelledby="about-ludo-radar-title"
-          className="grid items-center gap-8 rounded-2xl border border-fuchsia-400/20 bg-linear-to-br from-fuchsia-950/50 to-neutral-950 p-5 sm:p-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12 lg:p-12"
+          className="grid items-start gap-6 rounded-2xl border border-fuchsia-400/20 bg-linear-to-br from-fuchsia-950/50 to-neutral-950 p-5 sm:p-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-x-12 lg:p-12"
         >
           <div>
             <h1 ref={headingRef} id="about-ludo-radar-title" tabIndex={-1} className="text-3xl font-bold tracking-tight max-[359px]:text-2xl sm:text-5xl">
               ¿Qué es <span className="text-fuchsia-200">Ludo Radar</span>?
             </h1>
-            <p className="mt-4 max-w-xl text-2xl font-semibold leading-tight text-white sm:text-3xl">
-              De «Busco algo para jugar» a «¡Lo quiero ya!»
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                to="/search?ludoscopio=open"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-fuchsia-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
-              >
-                Probar el descubridor
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-              <Link
-                to="/search"
-                className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/20 px-4 text-sm font-semibold text-neutral-100 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
-              >
-                Explorar catálogo
-              </Link>
-            </div>
-            <div className="mt-6 max-w-xl space-y-3 text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
+            <div className="mt-4 max-w-xl space-y-3 text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
               <p>
                 Creemos que detrás de cada juego de mesa hay una experiencia por descubrir, una historia por contar y grandes momentos por compartir.
                 Con tantos juegos disponibles, encontrar el indicado puede tomar tiempo.
@@ -121,18 +74,36 @@ export function AboutLudoRadar() {
             </div>
           </div>
 
-          <figure className="rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-5 sm:p-6">
-            <figcaption className="flex items-center gap-2 text-sm font-semibold text-fuchsia-200">
-              <Search aria-hidden="true" className="size-4" />
-              Ejemplo de búsqueda
-            </figcaption>
-            <blockquote className="mt-3 text-lg leading-relaxed text-neutral-100 sm:text-xl">
-              «Busco un juego cooperativo para 4 personas que dure menos de una hora.»
-            </blockquote>
-            <p className="mt-3 text-sm leading-6 text-neutral-300">
-              Describe con tus propias palabras lo que quieres jugar para recibir sugerencias del catálogo.
-            </p>
-          </figure>
+          <section aria-labelledby="about-ludo-radar-tools" className="rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-4 sm:p-5">
+            <h2 id="about-ludo-radar-tools" className="flex items-center gap-2 text-base font-semibold text-fuchsia-200">
+              <Search aria-hidden="true" className="size-4 shrink-0" />
+              Herramientas para descubrir juegos
+            </h2>
+            <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+              {discoveryTools.map(({ name, description }) => (
+                <div key={name}>
+                  <dt className="text-sm font-semibold text-white">{name}</dt>
+                  <dd className="mt-1 text-sm leading-5 text-neutral-300">{description}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <div className="flex flex-wrap gap-3 lg:col-span-2">
+            <Link
+              to="/search?ludoscopio=open"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-fuchsia-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
+            >
+              Probar el descubridor
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <Link
+              to="/search"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/20 px-4 text-sm font-semibold text-neutral-100 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
+            >
+              Explorar catálogo
+            </Link>
+          </div>
         </section>
 
         <div className="mt-8 grid gap-4 sm:mt-10 md:grid-cols-3">
@@ -167,18 +138,12 @@ export function AboutLudoRadar() {
 
           <dl className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-3 sm:p-5">
-              <dt className="order-2 text-sm leading-snug text-neutral-300">
-                {trackedStoreCount === undefined ? "Tiendas activas registradas en México" : "Tiendas de México en seguimiento"}
-              </dt>
-              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">
-                {trackedStoreCount === undefined ? "80+" : formatCount.format(trackedStoreCount)}
-              </dd>
+              <dt className="order-2 text-sm leading-snug text-neutral-300">Tiendas activas registradas en México</dt>
+              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">80+</dd>
             </div>
             <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-3 sm:p-5">
               <dt className="order-2 text-sm leading-snug text-neutral-300">Productos en el catálogo</dt>
-              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">
-                {catalogProductCount === undefined ? "≈11,000" : formatCount.format(catalogProductCount)}
-              </dd>
+              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">≈11,000</dd>
             </div>
           </dl>
         </section>
@@ -189,7 +154,6 @@ export function AboutLudoRadar() {
             Nuestra misión es hacer que el mundo de los juegos de mesa sea más accesible, conectando a jugadores, nuevos aficionados y tiendas
             especializadas, y contribuyendo al crecimiento de la comunidad lúdica en México.
           </p>
-          <p className="mt-4 font-semibold text-fuchsia-200">Ludo Radar. Tu próxima gran aventura comienza alrededor de una mesa.</p>
         </section>
       </main>
     </div>
