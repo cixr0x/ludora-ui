@@ -73,6 +73,14 @@ export function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
     if (/^\/(?:game|juegos-de-mesa|categorias|categoria)(?:\/|$)/.test(pathname)) return;
+    if (/^\/que-es-ludo-radar\/?$/i.test(pathname)) {
+      applyPageMetadata({
+        title: "¿Qué es Ludo Radar? | Comparador de precios de juegos de mesa",
+        description: "Descubre juegos de mesa y compara precios en más de 80 tiendas de México. Encuentra disponibilidad, ofertas y dónde comprar tus juegos favoritos con Ludo Radar.",
+        canonicalPath: "/que-es-ludo-radar",
+      }, true);
+      return;
+    }
     if (pathname === "/") resetProductMetadata();
     else applyPageMetadata({ title: HOME_TITLE, description: HOME_DESCRIPTION, canonicalPath: "/" }, false);
   }, [pathname]);

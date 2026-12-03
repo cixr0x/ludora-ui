@@ -7,6 +7,9 @@ export function SiteFooter() {
     <footer className="bg-neutral-950 pb-[calc(3rem+env(safe-area-inset-bottom))] text-neutral-400">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 md:flex-row md:items-center md:justify-between md:gap-5 md:px-6 md:py-8 lg:px-8">
         <nav aria-label="Pie de página" className="flex flex-wrap items-center gap-x-4 gap-y-2.5 text-sm md:gap-x-6 md:gap-y-3">
+          <Link to="/que-es-ludo-radar" className="transition-colors hover:text-white">
+            ¿Qué es Ludo Radar?
+          </Link>
           <ContactFormDialog />
           <Link to="/privacidad" className="transition-colors hover:text-white">
             Aviso de Privacidad
