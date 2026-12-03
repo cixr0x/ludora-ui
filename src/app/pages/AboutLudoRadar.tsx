@@ -1,31 +1,46 @@
-import { ArrowLeft, ArrowRight, Search, SlidersHorizontal, Store, Tags } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowLeft, ArrowRight, CirclePlay, Compass, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { SiteHeader } from "../components/SiteHeader";
+import { loadFrontPageStats, type HomepageStats } from "../data/catalog";
+
+const formatCount = new Intl.NumberFormat("es-MX");
 
 const guideSteps = [
   {
+    icon: Compass,
+    title: "Descubre",
+    quote: "«Busco algo para jugar»",
+    description: "Encuentra juegos para una noche con amigos, una tarde en familia, una partida de estrategia o un plan en pareja. Explora por categorías o describe el tipo de partida que tienes en mente para recibir sugerencias.",
+  },
+  {
     icon: SlidersHorizontal,
-    title: "Explora el catálogo",
-    description: "Busca por nombre o filtra por número de jugadores, duración, complejidad, categoría y mecánica. Usamos la ficha de BoardGameGeek como referencia cuando existe y mantenemos fichas propias para los productos que no tienen una.",
+    title: "Explora",
+    quote: "«Este juego me llama la atención»",
+    description: "Busca por nombre o filtra por mecánica, número de jugadores, duración y complejidad. Descubre títulos que aún no conoces y consulta de qué tratan y qué tipo de experiencia ofrecen.",
   },
   {
-    icon: Tags,
-    title: "Compara precios y disponibilidad",
-    description: "Abre la ficha de un juego para comparar las ofertas de tiendas mexicanas y consultar cuáles lo tienen disponible.",
-  },
-  {
-    icon: Store,
-    title: "Compra directamente en la tienda",
-    description: "Abre la oferta que te interese. En el sitio de la tienda puedes confirmar el precio final, revisar las opciones de envío y completar tu compra.",
+    icon: CirclePlay,
+    title: "Conoce",
+    quote: "«¿Será un juego para mí?»",
+    description: "Consulta la ficha de un juego y mira videos y tutoriales cuando estén disponibles. Tomamos como referencia la ficha de BoardGameGeek cuando existe y mantenemos fichas propias para los productos que no tienen una.",
   },
 ];
 
 export function AboutLudoRadar() {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [{ catalogProductCount, trackedStoreCount }, setStats] = useState<HomepageStats>({});
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadFrontPageStats(controller.signal).then(stats => {
+      if (!controller.signal.aborted) setStats(stats);
+    });
+    return () => controller.abort();
   }, []);
 
   return (
@@ -52,9 +67,8 @@ export function AboutLudoRadar() {
             <h1 ref={headingRef} id="about-ludo-radar-title" tabIndex={-1} className="text-3xl font-bold tracking-tight max-[359px]:text-2xl sm:text-5xl">
               ¿Qué es <span className="text-fuchsia-200">Ludo Radar</span>?
             </h1>
-            <p className="mt-4 max-w-xl leading-7 text-neutral-300 max-[359px]:leading-6 sm:text-lg">
-              Ludo Radar es una base de datos de juegos de mesa, una herramienta para descubrir qué jugar y un comparador
-              de precios y disponibilidad en tiendas de México.
+            <p className="mt-4 max-w-xl text-2xl font-semibold leading-tight text-white sm:text-3xl">
+              De «Busco algo para jugar» a «¡Lo quiero ya!»
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
@@ -71,10 +85,16 @@ export function AboutLudoRadar() {
                 Explorar catálogo
               </Link>
             </div>
-            <p className="mt-3 text-sm leading-6 text-neutral-300">
-              El catálogo reúne <strong className="font-semibold text-white">alrededor de 11,000 productos</strong> y
-              tenemos registradas <strong className="font-semibold text-white">89 tiendas activas</strong>.
-            </p>
+            <div className="mt-6 max-w-xl space-y-3 text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
+              <p>
+                Creemos que detrás de cada juego de mesa hay una experiencia por descubrir, una historia por contar y grandes momentos por compartir.
+                Con tantos juegos disponibles, encontrar el indicado puede tomar tiempo.
+              </p>
+              <p>
+                Ludo Radar reúne una base de datos de juegos de mesa, herramientas para descubrir qué jugar y un comparador de precios y
+                disponibilidad en México. Aquí puedes encontrar, conocer y elegir dónde comprar tu próximo juego.
+              </p>
+            </div>
           </div>
 
           <figure className="rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-5 sm:p-6">
@@ -91,19 +111,61 @@ export function AboutLudoRadar() {
           </figure>
         </section>
 
-        <section aria-labelledby="about-ludo-radar-guide" className="mt-9 sm:mt-12">
-          <h2 id="about-ludo-radar-guide" className="text-2xl font-semibold tracking-tight">
-            Cómo usar Ludo Radar
-          </h2>
-          <ul className="mt-4 grid divide-y divide-white/10 border-y border-white/10 md:grid-cols-3 md:divide-x md:divide-y-0">
-            {guideSteps.map(({ icon: Icon, title, description }) => (
-              <li key={title} className="py-5 md:px-6 md:py-6 md:first:pl-0 md:last:pr-0">
-                <Icon aria-hidden="true" className="size-5 text-fuchsia-300" />
-                <h3 className="mt-3 text-base font-semibold">{title}</h3>
-                <p className="mt-2 max-w-sm text-sm leading-6 text-neutral-300">{description}</p>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-8 grid gap-4 sm:mt-10 md:grid-cols-3">
+          {guideSteps.map(({ icon: Icon, title, quote, description }) => (
+            <section key={title} className="rounded-xl border border-white/10 bg-neutral-900/50 p-5 sm:p-6">
+              <div className="flex items-center gap-2.5">
+                <Icon aria-hidden="true" className="size-5 shrink-0 text-fuchsia-300" />
+                <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+              </div>
+              <p className="mt-3 text-sm font-medium text-fuchsia-200">{quote}</p>
+              <p className="mt-2 text-sm leading-6 text-neutral-300">{description}</p>
+            </section>
+          ))}
+        </div>
+
+        <section
+          aria-labelledby="about-ludo-radar-comparison"
+          className="mt-8 grid items-center gap-6 rounded-2xl border border-fuchsia-400/25 bg-linear-to-br from-fuchsia-950/60 to-neutral-950 p-5 sm:mt-10 sm:p-8 lg:grid-cols-2 lg:gap-10"
+        >
+          <div>
+            <h2 id="about-ludo-radar-comparison" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              Compara y encuentra
+            </h2>
+            <p className="mt-2 font-medium text-fuchsia-200">«¡Lo quiero ya!»</p>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
+              Ludo Radar es un comparador de precios de juegos de mesa en México. En la ficha del juego puedes ver qué tiendas especializadas
+              lo ofrecen y consultar el precio y la disponibilidad de cada oferta.
+              Abre la oferta que te interese y confirma el precio final y el envío al comprar directamente en la tienda.
+            </p>
+            <p className="mt-4 text-sm font-semibold text-white">Menos tiempo buscando. Más tiempo jugando.</p>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-3 sm:p-5">
+              <dt className="order-2 text-sm leading-snug text-neutral-300">
+                {trackedStoreCount === undefined ? "Tiendas activas registradas en México" : "Tiendas de México en seguimiento"}
+              </dt>
+              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">
+                {trackedStoreCount === undefined ? "80+" : formatCount.format(trackedStoreCount)}
+              </dd>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-fuchsia-400/20 bg-neutral-950/75 p-3 sm:p-5">
+              <dt className="order-2 text-sm leading-snug text-neutral-300">Productos en el catálogo</dt>
+              <dd className="text-2xl font-bold tracking-tight text-fuchsia-200 tabular-nums sm:text-4xl">
+                {catalogProductCount === undefined ? "≈11,000" : formatCount.format(catalogProductCount)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="about-ludo-radar-mission" className="mt-8 border-t border-white/10 pt-6 sm:mt-10 sm:pt-8">
+          <h2 id="about-ludo-radar-mission" className="text-2xl font-semibold tracking-tight">Nuestra misión</h2>
+          <p className="mt-3 max-w-3xl leading-7 text-neutral-300">
+            Nuestra misión es hacer que el mundo de los juegos de mesa sea más accesible, conectando a jugadores, nuevos aficionados y tiendas
+            especializadas, y contribuyendo al crecimiento de la comunidad lúdica en México.
+          </p>
+          <p className="mt-4 font-semibold text-fuchsia-200">Ludo Radar. Tu próxima gran aventura comienza alrededor de una mesa.</p>
         </section>
       </main>
     </div>

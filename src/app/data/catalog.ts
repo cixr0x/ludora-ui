@@ -97,21 +97,31 @@ export function gamesFromRows(rows: CatalogRow[]): Game[] {
   return Array.from(gamesById.values());
 }
 
+function parseFrontPageStats(meta: Awaited<ReturnType<typeof fetchFrontPage>>["meta"]): HomepageStats {
+  return {
+    catalogProductCount: parseHomepageCount(meta?.catalog_product_count),
+    trackedStoreCount: parseHomepageCount(meta?.tracked_store_count),
+  };
+}
+
 export async function loadFrontPage(): Promise<{ rows: CatalogRow[]; stats?: HomepageStats }> {
   try {
     const { data, meta } = await fetchFrontPage();
     const rows = data
       .map(mapFrontPageRow)
       .filter((row) => row.games.length > 0);
-    return {
-      rows,
-      stats: {
-        catalogProductCount: parseHomepageCount(meta?.catalog_product_count),
-        trackedStoreCount: parseHomepageCount(meta?.tracked_store_count),
-      },
-    };
+    return { rows, stats: parseFrontPageStats(meta) };
   } catch {
     return { rows: [] };
+  }
+}
+
+export async function loadFrontPageStats(signal: AbortSignal): Promise<HomepageStats> {
+  try {
+    const { meta } = await fetchFrontPage(signal);
+    return parseFrontPageStats(meta);
+  } catch {
+    return {};
   }
 }
 

@@ -189,8 +189,8 @@ interface ApiFrontPage extends ApiEnvelope<ApiFrontPageRow[]> {
 
 const API_BASE_URL = ((import.meta.env.VITE_LUDORA_API_URL as string | undefined) ?? "").replace(/\/$/, "");
 
-export async function fetchFrontPage(): Promise<ApiFrontPage> {
-  return fetchEnvelope<ApiFrontPage>("/api/front-page");
+export async function fetchFrontPage(signal?: AbortSignal): Promise<ApiFrontPage> {
+  return fetchEnvelope<ApiFrontPage>("/api/front-page", signal);
 }
 
 export async function fetchBannerEvent(signal: AbortSignal): Promise<ApiBannerEvent | null> {
