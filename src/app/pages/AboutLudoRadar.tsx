@@ -14,19 +14,19 @@ const guideSteps = [
   {
     icon: Compass,
     title: "Descubre",
-    quote: "«Busco algo para jugar»",
+    quote: "Busco algo para jugar",
     description: "Encuentra juegos para una noche con amigos, una tarde en familia, una partida de estrategia o un plan en pareja. Explora por categorías o describe el tipo de partida que tienes en mente para recibir sugerencias.",
   },
   {
     icon: SlidersHorizontal,
     title: "Explora",
-    quote: "«Este juego me llama la atención»",
+    quote: "Este juego me llama la atención",
     description: "Busca por nombre o filtra por mecánica, número de jugadores, duración y complejidad. Descubre títulos que aún no conoces y consulta de qué tratan y qué tipo de experiencia ofrecen.",
   },
   {
     icon: CirclePlay,
     title: "Conoce",
-    quote: "«¿Será un juego para mí?»",
+    quote: "¿Será un juego para mí?",
     description: "Consulta la ficha de un juego y mira videos y tutoriales cuando estén disponibles. Tomamos como referencia la ficha de BoardGameGeek cuando existe y mantenemos fichas propias para los productos que no tienen una.",
   },
 ];
@@ -127,7 +127,7 @@ export function AboutLudoRadar() {
             <h2 id="about-ludo-radar-comparison" className="text-2xl font-semibold tracking-tight sm:text-3xl">
               Compara y encuentra
             </h2>
-            <p className="mt-2 font-medium text-fuchsia-200">«¡Lo quiero ya!»</p>
+            <p className="mt-2 font-medium text-fuchsia-200">¡Lo quiero ya!</p>
             <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
               Ludo Radar es un comparador de precios de juegos de mesa en México. En la ficha del juego puedes ver qué tiendas especializadas
               lo ofrecen y consultar el precio y la disponibilidad de cada oferta.
