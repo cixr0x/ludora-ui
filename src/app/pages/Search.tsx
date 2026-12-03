@@ -960,7 +960,7 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
                     aria-labelledby={`search-result-title-${game.id}`}
                     className="group flex min-w-0 items-start gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 transition-colors hover:border-fuchsia-500/40 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-fuchsia-400"
                   >
-                    <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-md bg-neutral-950 sm:h-28 sm:w-24">
+                    <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24">
                       {game.image ? (
                         <ImageWithFallback
                           src={game.image}
