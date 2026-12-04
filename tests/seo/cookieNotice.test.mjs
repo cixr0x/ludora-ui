@@ -14,7 +14,7 @@ test("cookie notice fits on mobile and remembers dismissal", { timeout: 60000 },
       const noticeBounds = await notice.boundingBox();
       const feedbackBounds = await page.getByRole("button", { name: "Ayúdanos a mejorar" }).boundingBox();
       expect(noticeBounds.y + noticeBounds.height).toBeLessThan(feedbackBounds.y);
-      await notice.getByRole("link", { name: "Consulta el aviso de privacidad" }).click();
+      await notice.getByRole("link", { name: "Más sobre privacidad" }).click();
       await page.waitForURL("**/privacidad");
       await expect(notice).toBeVisible();
       await notice.getByRole("button", { name: "Aceptar", exact: true }).click();
