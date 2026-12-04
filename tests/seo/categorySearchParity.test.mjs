@@ -12,7 +12,7 @@ const rows = Array.from({ length: 125 }, (_, i) => ({ id: i + 1,
   canonical_name_es: `Juego ${String(i + 1).padStart(3, "0")}`, image_url: "", image_url_es: "",
   is_expansion: i % 7 === 0, categories: [{ id: 7, name: "Estrategia" }], families: [], mechanics: [] }));
 
-async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, ordinaryRows = rows) {
+async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, { ordinaryRows = rows, categoryRows = ordinaryRows } = {}) {
   const requests = [], errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (["warning", "error"].includes(message.type())) errors.push(message.text()); });
@@ -23,7 +23,7 @@ async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, o
     const query = new URL(route.request().url()).searchParams;
     requests.push(Object.fromEntries(query));
     const offset = Number(query.get("offset") ?? 0), limit = Number(query.get("limit"));
-    const results = query.has("category_ids") ? rows : ordinaryRows;
+    const results = query.has("category_ids") ? categoryRows : ordinaryRows;
     return route.fulfill({ json: { data: results.slice(offset, offset + limit).map(row => ({ ...row, categories: [categoryOption] })) } });
   });
   return { requests, errors };
@@ -67,6 +67,53 @@ const emptyFilters = {
   theme: null, exactTitle: null, query: null,
 };
 
+test("catalog and category cards display the localized cover, names, and available stats on narrow screens", { timeout: 30000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 760 } });
+    const cover = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    const cardRows = [
+      {
+        id: 1, canonical_name: "Coffee Rush", canonical_name_es: "Cafetería",
+        image_url: "/original-cover.png", image_url_es: cover, is_expansion: true,
+        min_players: 2, max_players: 4, min_minutes: 30, max_minutes: 60, complexity: "2.5",
+      },
+      {
+        id: 2, canonical_name: "Juego sin datos", is_expansion: false,
+        min_players: null, max_players: null, min_minutes: null, max_minutes: null, complexity: null,
+      },
+      {
+        id: 3, canonical_name: "Juego con límites incompletos", is_expansion: false,
+        min_players: 0, max_players: 5, min_minutes: 0, max_minutes: 45, complexity: null,
+      },
+    ];
+    await configure(page, undefined, { ordinaryRows: cardRows });
+
+    for (const path of ["/search?q=cafeteria", category]) {
+      await page.goto(origin + path);
+      const cards = page.locator('[aria-label="Resultados de juegos"] > a');
+      await expect(cards).toHaveCount(3);
+      const card = cards.first();
+      const title = card.getByText("Cafetería", { exact: true });
+      const image = card.getByRole("img", { name: "Cafetería" });
+      await expect(card).toHaveAttribute("href", "/game/1/cafeteria");
+      await expect(title).toBeVisible();
+      await expect(image).toHaveAttribute("src", cover);
+      await expect(card.getByText("Coffee Rush", { exact: true })).toBeVisible();
+      await expect(card.getByText("Expansión", { exact: true })).toBeVisible();
+      await expect(card.locator("dt")).toHaveText(["Jugadores", "Duración", "Complejidad"], { timeout: 1500 });
+      await expect(card.locator("dd")).toHaveText(["2-4", "30-60 mins", "3/5"]);
+      await expect(cards.nth(1).locator("dd")).toHaveText(["Sin registrar", "Sin registrar", "Sin registrar"]);
+      await expect(cards.last().locator("dd")).toHaveText(["5", "45 mins", "Sin registrar"], { timeout: 1500 });
+      const [coverBounds, titleBounds, cardBounds] = await Promise.all([image.boundingBox(), title.boundingBox(), card.boundingBox()]);
+      assert.ok(coverBounds.x + coverBounds.width <= titleBounds.x, "the cover sits to the left of the title");
+      assert.ok(cardBounds.width > cardBounds.height, "the card is horizontal");
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth), "results fit the viewport");
+    }
+  } finally { await browser.close(); await server.close(); }
+});
+
 test("a direct Ludoscopio search submits once and promotes suggestions without interpreting again", { timeout: 30000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -85,7 +132,7 @@ test("a direct Ludoscopio search submits once and promotes suggestions without i
       const body = route.request().postDataJSON();
       submissions.push(body);
       return route.fulfill({ json: {
-        data: [{ ...item, id: 2, canonical_name_es: body.prompt ? "Ciudad sugerida" : "Ciudad requerida" }],
+        data: [{ ...item, id: 2, canonical_name_es: body.prompt ? "Ciudad sugerida" : "Ciudad requerida", max_minutes: 45, complexity: 4 }],
         meta: { filters: body.filters ?? filters },
       } }).catch(() => {});
     });
@@ -93,7 +140,9 @@ test("a direct Ludoscopio search submits once and promotes suggestions without i
     await page.goto(`${origin}/search?${new URLSearchParams({ ludoscopio: prompt })}`);
     const suggestions = page.getByRole("group", { name: "Filtros sugeridos" });
     const city = suggestions.getByRole("button", { name: "Construcción de ciudades" });
-    await expect(page.getByText("Ciudad sugerida", { exact: true })).toBeVisible();
+    const card = page.locator('[aria-label="Resultados de juegos"] > a');
+    await expect(card.getByText("Ciudad sugerida", { exact: true })).toBeVisible();
+    await expect(card.locator("dd")).toHaveText(["3-6", "45 mins", "4/5"], { timeout: 1500 });
     await expect(city).toHaveAttribute("aria-pressed", "false");
     await city.click();
     await expect(page.getByText("Ciudad requerida", { exact: true })).toBeVisible();
@@ -103,6 +152,7 @@ test("a direct Ludoscopio search submits once and promotes suggestions without i
     await page.reload();
     await expect(city).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Ciudad requerida", { exact: true })).toBeVisible();
+    await expect(card.locator("dd")).toHaveText(["3-6", "45 mins", "4/5"]);
     assert.equal(submissions.length, 2);
   } finally { await browser.close(); await server.close(); }
 });
@@ -172,8 +222,11 @@ test("unfiltered Search restores its saved session and explicit Ludoscopio promp
     await seedSession(page);
     await page.goto(origin + "/search"); await page.waitForLoadState("networkidle");
     assert.equal(await page.getByText(`Resultados para “${savedSession.prompt}”`, { exact: true }).count(), 1);
-    assert.equal(await page.locator('[aria-label="Resultados de juegos"] > a').count(), 1);
+    const cachedCard = page.locator('[aria-label="Resultados de juegos"] > a');
+    assert.equal(await cachedCard.count(), 1);
     assert.equal(await page.getByText("Resultado guardado", { exact: true }).count(), 1);
+    await expect(cachedCard.locator("dd")).toHaveText(["1-4", "30-60 mins", "2/5"], { timeout: 1500 });
+    assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("ludora:ludoscopio:session:v2"))), savedSession);
     assert.deepEqual(requests, [], "restoring unfiltered semantic results does not start ordinary Search");
     await page.locator('[aria-label="Resultados de juegos"] > a').click();
     await page.waitForURL("**/game/1/juego-01"); await page.locator("#store-offers").waitFor();
@@ -378,7 +431,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
       const outcomes = [];
       for (const path of ["/search?category_ids=33", "/categoria/33/estrategia-abstracta", "/categoria/33/estrategia-abstracta/pagina/2"]) {
         const page = await browser.newPage({ viewport: { width, height } });
-        const { errors } = await configure(page, categoryOption, ordinaryRows);
+        const { errors } = await configure(page, categoryOption, { ordinaryRows, categoryRows: rows });
         await seedSession(page);
         await page.goto(origin + path); await page.waitForLoadState("networkidle");
         assert.equal(await page.locator('[aria-label="Resultados de juegos"] > a').count(), 60);

@@ -53,6 +53,7 @@ export interface ApiItemReference {
 export interface ApiItem {
   id: number | string;
   bgg_id?: number | string | null;
+  bgg_url?: string | null;
   canonical_path?: string;
   canonical_name: string;
   canonical_name_es?: string;
@@ -117,6 +118,11 @@ export type ApiSearchResultItem = Pick<
   | "item_type"
   | "parent_item_id"
   | "is_expansion"
+  | "min_players"
+  | "max_players"
+  | "min_minutes"
+  | "max_minutes"
+  | "complexity"
 >;
 
 export type ApiFrontPageItem = Pick<
@@ -179,10 +185,17 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
+interface ApiFrontPage extends ApiEnvelope<ApiFrontPageRow[]> {
+  meta?: {
+    catalog_product_count?: number;
+    tracked_store_count?: number;
+  };
+}
+
 const API_BASE_URL = ((import.meta.env.VITE_LUDORA_API_URL as string | undefined) ?? "").replace(/\/$/, "");
 
-export async function fetchFrontPage(): Promise<ApiFrontPageRow[]> {
-  return fetchData<ApiFrontPageRow[]>("/api/front-page");
+export async function fetchFrontPage(): Promise<ApiFrontPage> {
+  return fetchEnvelope<ApiFrontPage>("/api/front-page");
 }
 
 export async function fetchBannerEvent(signal: AbortSignal): Promise<ApiBannerEvent | null> {
@@ -191,7 +204,7 @@ export async function fetchBannerEvent(signal: AbortSignal): Promise<ApiBannerEv
 
 export async function reportBannerEventAction(
   id: string,
-  action: "click" | "positive" | "negative" | "dismiss",
+  action: "click" | "positive" | "negative" | "dismiss" | "impression",
 ): Promise<void> {
   try {
     await fetch(`${API_BASE_URL}/api/events/${encodeURIComponent(id)}/stats/${action}`, {
@@ -349,11 +362,15 @@ export async function fetchItem(id: number, signal?: AbortSignal): Promise<ApiIt
 }
 
 async function fetchData<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const envelope = await fetchEnvelope<ApiEnvelope<T>>(path, signal);
+  return envelope.data;
+}
+
+async function fetchEnvelope<T extends ApiEnvelope<unknown>>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, { signal });
   if (!response.ok) {
     throw new Error(`Ludora API request failed with ${response.status}`);
   }
 
-  const envelope = (await response.json()) as ApiEnvelope<T>;
-  return envelope.data;
+  return response.json();
 }

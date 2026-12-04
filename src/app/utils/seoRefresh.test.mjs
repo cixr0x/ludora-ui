@@ -37,9 +37,10 @@ function feed(items, mutate = value => value) {
     const url = new URL(value); calls.push(url);
     if (url.pathname === "/api/front-page") return new Response(JSON.stringify({ data: [{ products: items }] }));
     const after = Number(url.searchParams.get("after_id"));
-    const data = items.filter(i => i.id > after);
+    const limit = Number(url.searchParams.get("limit"));
+    const data = items.filter(i => i.id > after).slice(0, limit);
     return new Response(JSON.stringify(mutate({ data, meta: { export_version: 2, max_id: Math.max(...items.map(i => i.id), 0),
-      count: data.length, limit: 200, pagination: "keyset", after_id: after, next_after_id: data.at(-1)?.id ?? after } })));
+      count: data.length, limit, pagination: "keyset", after_id: after, next_after_id: data.at(-1)?.id ?? after } })));
   };
   return { fetchImpl, calls };
 }
@@ -60,20 +61,99 @@ test("identical significant content preserves lastmod and only changed pages rec
     ["/game/708/sushi-go-party"]);
 });
 
-test("export freezes maxId, consumes a terminal page, and retains one disk record per game", async () => {
-  const fixture = feed([item(1), item(3)]);
+test("export pages at 50 games, freezes maxId, and consumes a terminal page", async () => {
+  const records = [...Array.from({ length: 50 }, (_, index) => item(index * 2 + 1)), item(105)];
+  const fixture = feed(records);
   const result = await fetchSeoExport({ apiOrigin: "https://api.example", fetchImpl: fixture.fetchImpl });
   try {
     assert.equal(result.complete, true);
-    assert.equal(result.items.length, 2);
+    assert.equal(result.maxId, 105);
+    assert.deepEqual(result.items.map(game => game.id), records.map(game => game.id));
     assert.equal(result.items[0].offers, undefined);
     assert.equal(result.items[0].minimumPrice, 350);
     assert.equal(result.items[0].name, "Game 1");
     assert.equal((await result.readItem(1)).offers[0].price, 350);
-    assert.equal(fixture.calls.length, 2);
-    assert.equal(fixture.calls[1].searchParams.get("maxId"), "3");
-    assert.equal(fixture.calls[1].searchParams.get("after_id"), "3");
+    assert.deepEqual(fixture.calls.map(({ searchParams }) => [
+      searchParams.get("after_id"), searchParams.get("limit"), searchParams.get("maxId"),
+    ]), [["0", "50", null], ["99", "50", "105"], ["105", "50", "105"]]);
   } finally { await result.cleanup(); }
+});
+
+test("export backs off 503 batches without changing the cursor or maximum ID", async () => {
+  const calls = [];
+  const progress = [];
+  const result = await fetchSeoExport({
+    apiOrigin: "https://api.example",
+    onProgress: stats => progress.push(stats),
+    fetchImpl: async value => {
+      const params = new URL(value).searchParams;
+      const afterId = Number(params.get("after_id"));
+      const limit = Number(params.get("limit"));
+      calls.push([afterId, limit, params.get("maxId")]);
+      if (afterId === 1 && limit > 25) {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      const data = afterId === 0 ? [item(1)] : afterId === 1 ? [item(3), item(5)] : [];
+      return Response.json({ data, meta: { export_version: 2, pagination: "keyset", max_id: 5,
+        after_id: afterId, next_after_id: data.at(-1)?.id ?? afterId, count: data.length, limit } });
+    }
+  });
+  try {
+    assert.deepEqual(calls, [
+      [0, 50, null], [1, 50, "5"], [1, 25, "5"], [5, 25, "5"]
+    ]);
+    assert.deepEqual(result.items.map(game => game.id), [1, 3, 5]);
+    assert.deepEqual(await Promise.all([1, 3, 5].map(result.readItem)), [item(1), item(3), item(5)]);
+    assert.deepEqual(progress.map(stats => [stats.batches, stats.games]), [[1, 1], [2, 3], [3, 3]]);
+  } finally { await result.cleanup(); }
+});
+
+test("export waits for transient 503s at the minimum limit and resets the retry delay after a page", async () => {
+  const controller = new AbortController();
+  const delays = [];
+  const floorAttempts = [];
+  const result = await fetchSeoExport({
+    apiOrigin: "https://api.example",
+    signal: controller.signal,
+    sleepImpl: async (delay, _value, { signal }) => {
+      assert.equal(signal, controller.signal);
+      delays.push(delay);
+    },
+    fetchImpl: async value => {
+      const params = new URL(value).searchParams;
+      const afterId = Number(params.get("after_id"));
+      const limit = Number(params.get("limit"));
+      if (afterId > 0 && limit > 25) return new Response(null, { status: 503 });
+      if (limit === 25) {
+        floorAttempts.push([afterId, params.get("maxId")]);
+        if (floorAttempts.length <= 2 || floorAttempts.length === 4) return new Response(null, { status: 503 });
+      }
+      const data = afterId === 0 ? [item(1)] : afterId === 1 ? [item(3)] : [];
+      return Response.json({ data, meta: { export_version: 2, pagination: "keyset", max_id: 3,
+        after_id: afterId, next_after_id: data.at(-1)?.id ?? afterId, count: data.length, limit } });
+    }
+  });
+  try {
+    assert.deepEqual(floorAttempts, [[1, "3"], [1, "3"], [1, "3"], [3, "3"], [3, "3"]]);
+    assert.deepEqual(delays, [1000, 4000, 1000]);
+    assert.deepEqual(result.items.map(game => game.id), [1, 3]);
+    assert.equal(result.stats.batches, 3);
+  } finally { await result.cleanup(); }
+});
+
+test("export stops after two retries at the minimum limit", async () => {
+  const limits = [], delays = [];
+  await assert.rejects(fetchSeoExport({
+    apiOrigin: "https://api.example",
+    sleepImpl: async delay => { delays.push(delay); },
+    fetchImpl: async value => {
+      limits.push(Number(new URL(value).searchParams.get("limit")));
+      assert.ok(limits.length < 8, "persistent 503 responses must exhaust the retry budget");
+      return new Response(null, { status: 503 });
+    },
+  }), /SEO export request failed with 503/);
+  assert.deepEqual(limits, [50, 25, 25, 25]);
+  assert.deepEqual(delays, [1000, 4000]);
 });
 
 test("export rejects missing/v1 envelopes, unexpected empty feeds, changing caps and nonadvancing cursors", async () => {

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Link, useLocation, useNavigate, useSearchParams, type NavigateOptions } from "react-router";
 import { productPath } from "../utils/productRoutes.js";
 import { ArrowLeft, Search as SearchIcon, X, Dices, SlidersHorizontal, ChevronDown, ChevronRight } from "lucide-react";
-import type { Game } from "../data/games";
 import type { LudoscopioFilters } from "../api/catalog";
 import {
   loadCatalogFilterOptions,
   loadCatalogSearchResults,
   loadLudoscopioCatalogGames,
+  mapCachedSearchResult,
   type CatalogFilterOptions,
   type CatalogSearchResult,
 } from "../data/catalog";
@@ -54,7 +54,7 @@ const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6];
 const SEARCH_PAGE_SIZE = 60;
 
 type LudoscopioSearchState = Pick<LudoscopioFilters, "theme" | "exactTitle"> & { prompt: string };
-type LudoscopioSession = { prompt: string; filters?: LudoscopioFilters; results: Game[] };
+type LudoscopioSession = { prompt: string; filters?: LudoscopioFilters; results: CatalogSearchResult[] };
 
 interface CatalogSearchRequest {
   categoryIds: number[];
@@ -265,9 +265,10 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
   const navigate = useNavigate();
   const location = useLocation();
   const [routeParams, setRouteParams] = useSearchParams();
-  const [completedLudoscopioSession, setCompletedLudoscopioSession] = useState<LudoscopioSession | null>(
-    () => readLudoscopioSessionCache(),
-  );
+  const [completedLudoscopioSession, setCompletedLudoscopioSession] = useState<LudoscopioSession | null>(() => {
+    const cached = readLudoscopioSessionCache();
+    return cached && { ...cached, results: cached.results.map(mapCachedSearchResult) };
+  });
   const ludoscopioParam = routeParams.get("ludoscopio")?.trim();
   const shouldOpenLudoscopio = ludoscopioParam === "open";
   const requestedLudoscopioPrompt = ludoscopioParam && !shouldOpenLudoscopio
@@ -436,7 +437,7 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
   const [failedRefinement, setFailedRefinement] = useState<string | null>(null);
   const [refinementAttempt, retryRefinement] = useState(0);
   const showRefinementError = refinementKey !== null && failedRefinement === refinementKey;
-  const saveLudoscopioSession = useCallback((prompt: string, session: { filters: LudoscopioFilters; results: Game[] }) => {
+  const saveLudoscopioSession = useCallback((prompt: string, session: { filters: LudoscopioFilters; results: CatalogSearchResult[] }) => {
     writeLudoscopioSessionCache(prompt, session.filters, session.results);
     setCompletedLudoscopioSession({ prompt, ...session });
   }, []);
@@ -467,7 +468,7 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
     };
   }, [ludoscopioFilters, ludoscopioPrompt, refinementAttempt, refinementKey, saveLudoscopioSession, setSearchParams]);
 
-  const results: Array<Game & { canonicalPath?: string }> = isLudoscopio
+  const results: Array<CatalogSearchResult & { canonicalPath?: string }> = isLudoscopio
     ? (hasCurrentResults ? completedLudoscopioSession?.results ?? [] : []) : games;
   const hasComplexityFilter = ludoscopioFilters
     ? ludoscopioFilters.complexityMin !== null || ludoscopioFilters.complexityMax !== null
@@ -955,26 +956,44 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
             </div>
           ) : (
             <>
-              <div aria-label="Resultados de juegos" className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
+              <div aria-label="Resultados de juegos" className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
                 {results.map((game) => (
-                  <Link key={game.id} to={game.canonicalPath ?? productPath(game.id, game.name)} className="group flex flex-col">
-                    <div className="relative flex items-center justify-center rounded-md overflow-hidden mb-1.5" style={{ aspectRatio: "1" }}>
-                      <div className="relative inline-flex max-h-full max-w-full">
-                        {game.image ? <ImageWithFallback
+                  <Link
+                    key={game.id}
+                    to={game.canonicalPath ?? productPath(game.id, game.name)}
+                    aria-labelledby={`search-result-title-${game.id}`}
+                    className="group flex min-w-0 items-start gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 transition-colors hover:border-fuchsia-500/40 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+                  >
+                    <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24">
+                      {game.image ? (
+                        <ImageWithFallback
                           src={game.image}
                           alt={game.name}
-                          className="block max-h-full max-w-full object-contain"
-                        /> : <div aria-hidden="true" className="flex h-36 w-36 max-w-full items-center justify-center rounded bg-neutral-800 text-xs text-neutral-500">Imagen no disponible</div>}
-                        {game.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
-                      </div>
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300" />
+                          className="block h-full w-full object-contain"
+                        />
+                      ) : (
+                        <div aria-hidden="true" className="flex h-full items-center justify-center px-1 text-center text-xs text-neutral-500">
+                          Imagen no disponible
+                        </div>
+                      )}
+                      {game.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
                     </div>
-                    <p className="text-neutral-300 text-sm text-center group-hover:text-white transition-colors truncate px-1 leading-snug">
-                      {game.name}
-                    </p>
-                    {game.altTitle && (
-                      <p className="text-neutral-600 text-xs text-center mt-0.5 truncate px-1">{game.altTitle}</p>
-                    )}
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <p id={`search-result-title-${game.id}`} className="text-sm font-semibold leading-snug text-neutral-200 transition-colors group-hover:text-white">
+                        {game.name}
+                      </p>
+                      {game.altTitle && (
+                        <p className="mt-0.5 text-xs text-neutral-400">{game.altTitle}</p>
+                      )}
+                      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-neutral-400">
+                        <dt>Jugadores</dt>
+                        <dd className="text-neutral-200">{game.players}</dd>
+                        <dt>Duración</dt>
+                        <dd className="text-neutral-200">{game.playTime}</dd>
+                        <dt>Complejidad</dt>
+                        <dd className="text-neutral-200">{game.complexity ? `${game.complexity}/5` : "Sin registrar"}</dd>
+                      </dl>
+                    </div>
                   </Link>
                 ))}
               </div>

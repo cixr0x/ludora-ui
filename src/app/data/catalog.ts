@@ -19,6 +19,7 @@ import {
   type LudoscopioInput,
 } from "../api/catalog";
 import { isExpansionItem, positiveInteger } from "../utils/expansionDisplay.js";
+import { parseHomepageCount } from "../utils/homePrerender.js";
 import { withLudoscopioSuggestionDefaults } from "../utils/ludoscopioFilters.js";
 import { formatStorePrice } from "../utils/priceFormat.js";
 import { storeDisplayName, storeOfferUrl } from "../utils/storeLinks.js";
@@ -40,18 +41,29 @@ export interface CatalogRow {
   games: Game[];
 }
 
-export interface CatalogGameSummary extends Game {
+export interface HomepageStats {
+  catalogProductCount?: number;
+  trackedStoreCount?: number;
+}
+
+type CatalogGameStats = Pick<GameDetail, "players" | "playTime" | "complexity">;
+
+export interface CatalogGameSummary extends Game, CatalogGameStats {
   rating: number;
   categories: string[];
   categoryEntries: GameTaxonomyEntry[];
   mechanics: string[];
   mechanicEntries: GameTaxonomyEntry[];
-  players: string;
-  playTime: string;
-  complexity: number;
 }
 
-export type CatalogSearchResult = Game;
+export type CatalogSearchResult = Game & CatalogGameStats;
+
+type CachedCatalogSearchResult = Game & Partial<CatalogGameStats> & {
+  minPlayers?: number | null;
+  maxPlayers?: number | null;
+  minMinutes?: number | null;
+  maxMinutes?: number | null;
+};
 
 export interface CatalogFilterOptions {
   categories: GameTaxonomyEntry[];
@@ -79,6 +91,8 @@ type ApiCatalogGameBase = Pick<
   mechanics?: ApiTaxonomyEntry[];
 };
 
+type ApiCatalogGameStats = Pick<ApiItem, "min_players" | "max_players" | "min_minutes" | "max_minutes" | "complexity">;
+
 export function gamesFromRows(rows: CatalogRow[]): Game[] {
   const gamesById = new Map<number, Game>();
 
@@ -91,19 +105,26 @@ export function gamesFromRows(rows: CatalogRow[]): Game[] {
   return Array.from(gamesById.values());
 }
 
-export async function loadFrontPageRows(): Promise<CatalogRow[]> {
+export async function loadFrontPage(): Promise<{ rows: CatalogRow[]; stats?: HomepageStats }> {
   try {
-    const rows = await fetchFrontPage();
-    return rows
+    const { data, meta } = await fetchFrontPage();
+    const rows = data
       .map(mapFrontPageRow)
       .filter((row) => row.games.length > 0);
+    return {
+      rows,
+      stats: {
+        catalogProductCount: parseHomepageCount(meta?.catalog_product_count),
+        trackedStoreCount: parseHomepageCount(meta?.tracked_store_count),
+      },
+    };
   } catch {
-    return [];
+    return { rows: [] };
   }
 }
 
 export async function loadGames(): Promise<Game[]> {
-  return gamesFromRows(await loadFrontPageRows());
+  return gamesFromRows((await loadFrontPage()).rows);
 }
 
 export async function loadCatalogGameSummaries(query?: Parameters<typeof fetchItemSummaries>[0]): Promise<CatalogGameSummary[]> {
@@ -118,7 +139,7 @@ export async function loadCatalogGameSummaries(query?: Parameters<typeof fetchIt
 export async function loadCatalogSearchResults(query?: Parameters<typeof fetchSearchResults>[0]): Promise<CatalogSearchResult[]> {
   try {
     const items: ApiSearchResultItem[] = await fetchSearchResults(query ?? { limit: 200 });
-    return items.map((item) => mapApiItemToGame(item));
+    return items.map(mapApiItemToSearchResult);
   } catch {
     return [];
   }
@@ -170,7 +191,7 @@ export async function loadSemanticCatalogGameDetails(query: string, limit = 40):
 
 export async function loadLudoscopioCatalogGames(input: LudoscopioInput, signal: AbortSignal) {
   const { data, meta } = await fetchLudoscopioItems(input, signal);
-  return { filters: withLudoscopioSuggestionDefaults(meta.filters), results: data.map(game => mapApiItemToGame(game)) };
+  return { filters: withLudoscopioSuggestionDefaults(meta.filters), results: data.map(mapApiItemToSearchResult) };
 }
 
 export async function loadGameDetail(id: number): Promise<GameDetail | undefined> {
@@ -223,6 +244,34 @@ export function mapApiItemToGame(item: ApiCatalogGameBase, extraGenre?: string):
   };
 }
 
+function mapApiItemToSearchResult(item: ApiCatalogGameBase & ApiCatalogGameStats): CatalogSearchResult {
+  return { ...mapApiItemToGame(item), ...mapApiItemStats(item) };
+}
+
+export function mapCachedSearchResult(result: CachedCatalogSearchResult): CatalogSearchResult {
+  const stats = mapApiItemStats({
+    min_players: result.minPlayers,
+    max_players: result.maxPlayers,
+    min_minutes: result.minMinutes,
+    max_minutes: result.maxMinutes,
+    complexity: result.complexity,
+  });
+  return {
+    ...result,
+    ...stats,
+    players: preferredText(result.players, stats.players),
+    playTime: preferredText(result.playTime, stats.playTime),
+  };
+}
+
+function mapApiItemStats(item: ApiCatalogGameStats): CatalogGameStats {
+  return {
+    players: rangeText(item.min_players, item.max_players) || "Sin registrar",
+    playTime: minutesText(item.min_minutes, item.max_minutes) || "Sin registrar",
+    complexity: Math.max(0, Math.min(5, Math.round(numericValue(item.complexity, 0)))),
+  };
+}
+
 function mapApiItemToSummary(item: ApiItemSummary): CatalogGameSummary {
   const base = mapApiItemToGame(item);
   const categoryEntries = taxonomyEntries(item.categories ?? []);
@@ -237,9 +286,7 @@ function mapApiItemToSummary(item: ApiItemSummary): CatalogGameSummary {
     categoryEntries,
     mechanics,
     mechanicEntries,
-    players: rangeText(item.min_players, item.max_players) || "Sin registrar",
-    playTime: minutesText(item.min_minutes, item.max_minutes) || "Sin registrar",
-    complexity: Math.max(0, Math.min(5, Math.round(numericValue(item.complexity, 0)))),
+    ...mapApiItemStats(item),
   };
 }
 
@@ -258,15 +305,14 @@ export function mapApiItemToDetail(item: ApiItem): GameDetail {
   return {
     ...base,
     bggId: positiveInteger(item.bgg_id),
+    bggUrl: boardGameGeekUrl(item.bgg_url),
     rating: numericValue(item.rating, 0),
     categories,
     categoryEntries,
     mechanics,
     mechanicEntries,
     description: descriptionParagraphs(item),
-    players: rangeText(item.min_players, item.max_players) || "Sin registrar",
-    playTime: minutesText(item.min_minutes, item.max_minutes) || "Sin registrar",
-    complexity: Math.max(0, Math.min(5, Math.round(numericValue(item.complexity, 0)))),
+    ...mapApiItemStats(item),
     designer: designers.join(", ") || "Sin registrar",
     publisher: publishers.join(", ") || "Sin registrar",
     parentGames: itemReferences(item.parent_items ?? []),
@@ -281,6 +327,26 @@ export function mapApiItemToDetail(item: ApiItem): GameDetail {
           storeAvailabilityRank(left.availabilityStatus) - storeAvailabilityRank(right.availabilityStatus),
       ),
   };
+}
+
+function boardGameGeekUrl(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    const [, kind, id] = url.pathname.split("/");
+    const isRpgGeek = ["rpggeek.com", "www.rpggeek.com"].includes(url.hostname);
+    const isBoardGameGeek = ["boardgamegeek.com", "www.boardgamegeek.com"].includes(url.hostname);
+    const validKind = isRpgGeek ? kind === "rpgitem" : isBoardGameGeek &&
+      ["boardgame", "boardgameexpansion", "boardgameaccessory", "boardgameversion", "rpgitem"].includes(kind);
+    const itemId = Number(id);
+    if (url.protocol === "https:" && !url.port && !url.username && !url.password && validKind &&
+        /^\d+$/.test(id) && Number.isSafeInteger(itemId) && itemId > 0) {
+      return url.href;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 function itemReferences(items: ApiItemReference[]): GameReference[] {
@@ -378,9 +444,10 @@ function numericValue(value: number | string | null | undefined, fallback: numbe
 }
 
 function rangeText(min?: number | null, max?: number | null): string {
-  if (!min && !max) return "";
-  if (min && max && min !== max) return `${min}-${max}`;
-  return String(min ?? max);
+  const minValue = positiveInteger(min);
+  const maxValue = positiveInteger(max);
+  if (minValue && maxValue && minValue !== maxValue) return `${minValue}-${maxValue}`;
+  return (minValue ?? maxValue)?.toString() ?? "";
 }
 
 function minutesText(min?: number | null, max?: number | null): string {
