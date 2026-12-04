@@ -37,7 +37,7 @@ function FreeTextSearch() {
 
 export function Explore() {
   const [params] = useSearchParams();
-  if (params.get("tab") !== "radar") return <Search />;
+  if (params.get("tab") !== "radar") return <Search showExploreTabs />;
   const tool = params.get("tool");
   let content = <DiscoveryHub />;
   if (tool === "palabras") content = <FreeTextSearch />;

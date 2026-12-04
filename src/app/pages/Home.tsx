@@ -4,7 +4,6 @@ import { GameRow } from "../components/GameRow";
 import { HomeEventBanner } from "../components/HomeEventBanner";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
 import { SiteHeader } from "../components/SiteHeader";
-import { RADAR_PATH } from "../utils/discoveryRoutes";
 import { loadFrontPage } from "../data/catalog";
 import { usePrerenderedHomepage } from "../PrerenderData";
 import {
@@ -27,7 +26,7 @@ export function Home() {
   const navigate = useNavigate();
 
   const handleLudoscopioOpen = useCallback(() => {
-    navigate(RADAR_PATH);
+    navigate("/search?ludoscopio=open");
   }, [navigate]);
 
   const handleLudoscopioDismiss = useCallback(() => {

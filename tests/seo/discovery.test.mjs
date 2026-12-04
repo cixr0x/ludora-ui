@@ -36,7 +36,7 @@ test("Brújula recommends against the four chosen answers and edits the same ans
   } finally { await browser.close(); await server.close(); }
 });
 
-test("a game shortcut starts similar discovery and carries its seed into an editable, shareable mix", { timeout: 60000 }, async () => {
+test("similar discovery carries its selected game into an editable, shareable mix", { timeout: 60000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -56,8 +56,10 @@ test("a game shortcut starts similar discovery and carries its seed into an edit
         })),
       }] } } });
     });
-    await page.goto(origin + "/game/1/juego-01");
-    await page.getByRole("link", { name: "Ver más como Juego 01" }).click();
+    await page.goto(origin + "/search?tab=radar");
+    await page.getByRole("link", { name: /Si te gustó/ }).click();
+    await page.getByLabel("Buscar un juego por nombre").fill("Juego 01");
+    await page.getByRole("button", { name: "Elegir Juego 01" }).click();
     await expect(page.getByRole("heading", { name: /Si te gustó Juego 01/ })).toBeVisible();
     await expect(page.getByText("Narración", { exact: false }).first()).toBeVisible();
     await page.getByRole("link", { name: "Mezclar con otro juego" }).click();
@@ -84,7 +86,7 @@ test("a game shortcut starts similar discovery and carries its seed into an edit
   }
 });
 
-test("home opens the discovery hub and its free-text results can return to the ordinary catalog", { timeout: 60000 }, async () => {
+test("the Explore switch opens the discovery hub and returns free-text results to the ordinary catalog", { timeout: 60000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -98,17 +100,23 @@ test("home opens the discovery hub and its free-text results can return to the o
         theme: null, exactTitle: null, query: null,
       } } } });
     });
-    await page.goto(origin);
-    await page.getByRole("button", { name: "Ludo Radar", exact: true }).click();
+    const sections = page.getByRole("navigation", { name: "Secciones de Explorar" });
+    await page.goto(origin + "/categoria/7/estrategia");
+    await expect(page.getByPlaceholder("Nombre, temática, mecánica…")).toBeVisible();
+    await expect(sections).toHaveCount(0);
+    await page.getByRole("link", { name: "Explorar catálogo" }).click();
+    await expect(sections.getByRole("link", { name: "Búsqueda" })).toHaveAttribute("aria-current", "page");
+    await sections.getByRole("link", { name: "Ludo Radar" }).click();
     await expect(page.getByRole("heading", { name: "Ludo Radar", exact: true })).toBeVisible();
     await page.getByRole("link", { name: /En tus palabras/ }).click();
     await page.getByLabel("Describe la experiencia").fill("Cooperativo para dos");
     await page.getByRole("button", { name: "Buscar juegos", exact: true }).click();
-    await expect(page.getByText("Resultados para “Cooperativo para dos”")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.locator("p").filter({ hasText: /^Ludo Radar$/ })).toBeVisible();
+    await expect(main.getByText("Resultados para “Cooperativo para dos”")).toBeVisible();
     await page.goBack();
     await expect(page.getByLabel("Describe la experiencia")).toHaveValue("Cooperativo para dos");
     await page.goForward();
-    const sections = page.getByRole("navigation", { name: "Secciones de Explorar" });
     await expect(sections.getByRole("link", { name: "Ludo Radar" })).toHaveAttribute("aria-current", "page");
     assert.deepEqual(prompts, ["Cooperativo para dos"]);
     await sections.getByRole("link", { name: "Búsqueda" }).click();

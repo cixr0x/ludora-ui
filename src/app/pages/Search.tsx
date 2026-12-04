@@ -261,7 +261,7 @@ function ThemeFilter({
   );
 }
 
-export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}) {
+export function Search({ categoryPage, showExploreTabs = false }: { categoryPage?: CatalogPageData; showExploreTabs?: boolean } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const [routeParams, setRouteParams] = useSearchParams();
@@ -608,9 +608,8 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
       }}
     >
       <SiteHeader
-        contextBar={
-          <>
-          <ExploreTabs radarActive={isLudoscopio} />
+        contextBar={<>
+          {showExploreTabs && <ExploreTabs radarActive={isLudoscopio} />}
           <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/5 px-4 py-2 sm:px-8">
             <button
               onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"))}
@@ -635,8 +634,7 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
               </button>
             )}
           </div>
-          </>
-        }
+        </>}
       />
 
       <main className="w-full px-4 py-8 sm:px-6 lg:px-8 grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -891,7 +889,7 @@ export function Search({ categoryPage }: { categoryPage?: CatalogPageData } = {}
               <div className="flex items-start gap-3">
                 <SearchIcon className="mt-0.5 h-4 w-4 flex-none text-fuchsia-300" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs uppercase tracking-wider text-neutral-500">En tus palabras</p>
+                  <p className="text-xs uppercase tracking-wider text-neutral-500">Ludo Radar</p>
                   <p className="mt-1 break-words text-sm text-neutral-200">Resultados para “{ludoscopioPrompt}”</p>
                   <ThemeFilter key={theme ?? ""} value={theme} onChange={(value) => updateLudoscopioSearch({ theme: value })} />
                   {exactTitle && (
