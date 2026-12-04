@@ -13,16 +13,12 @@ import {
 import { productPath } from "../utils/productRoutes.js";
 import { BGG_FOOTER_LOGO_URL } from "../utils/siteFooter.js";
 
-const formatCount = new Intl.NumberFormat("es-MX");
-
 export function Home() {
   const [frontPage, setFrontPage] = useState<Awaited<ReturnType<typeof loadFrontPage>>>();
   const [isLudoscopioCalloutVisible, setIsLudoscopioCalloutVisible] = useState(false);
   const prerendered = usePrerenderedHomepage();
   const featuredGames = prerendered?.featuredGames ?? [];
   const rows = frontPage?.rows ?? [];
-  const catalogProductCount = prerendered?.stats?.catalogProductCount ?? frontPage?.stats?.catalogProductCount;
-  const trackedStoreCount = prerendered?.stats?.trackedStoreCount ?? frontPage?.stats?.trackedStoreCount;
   const navigate = useNavigate();
 
   const handleLudoscopioOpen = useCallback(() => {
@@ -61,45 +57,20 @@ export function Home() {
 
       {/* Main content */}
       <main className="pt-4 pb-10 md:pt-8 md:pb-16">
-        <section className="px-3 pb-5 md:px-14 md:pb-7" aria-labelledby="homepage-title">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-            <div>
-              <h1 id="homepage-title" className="text-2xl font-bold tracking-tight md:text-4xl">
-                Compara precios de juegos de mesa en México
-              </h1>
-              {(catalogProductCount !== undefined || trackedStoreCount !== undefined) && (
-                <ul aria-label="Cifras del catálogo" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-neutral-300">
-                  {catalogProductCount !== undefined && (
-                    <li>{`${formatCount.format(catalogProductCount)} ${catalogProductCount === 1 ? "producto" : "productos"} en el catálogo`}</li>
-                  )}
-                  {trackedStoreCount !== undefined && (
-                    <li>{`${formatCount.format(trackedStoreCount)} ${trackedStoreCount === 1 ? "tienda monitoreada" : "tiendas monitoreadas"}`}</li>
-                  )}
-                </ul>
-              )}
-            </div>
-            <nav aria-label="Explora todos los juegos" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-fuchsia-300">
-              <Link to="/juegos-de-mesa" className="inline-flex min-h-11 items-center rounded-md bg-fuchsia-700 px-4 font-semibold text-white transition-colors hover:bg-fuchsia-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300">
-                Ver catálogo
-              </Link>
-              <Link to="/categorias" className="hover:underline">Explorar categorías</Link>
-            </nav>
-          </div>
+        {featuredGames.length > 0 && (
           <div hidden>
             <h2 className="text-lg font-semibold">Juegos destacados</h2>
-            {featuredGames.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-fuchsia-300">
-                {featuredGames.map((game) => (
-                  <li key={game.id}>
-                    <Link to={productPath(game.id, game.name)} className="hover:text-fuchsia-200 hover:underline">
-                      {game.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-fuchsia-300">
+              {featuredGames.map((game) => (
+                <li key={game.id}>
+                  <Link to={productPath(game.id, game.name)} className="hover:text-fuchsia-200 hover:underline">
+                    {game.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
-        </section>
+        )}
         <HomeEventBanner />
         {isLudoscopioCalloutVisible && (
           <div className="px-3 mb-4 md:px-14 md:mb-7">

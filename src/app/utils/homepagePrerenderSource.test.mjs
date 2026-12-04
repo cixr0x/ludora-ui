@@ -12,11 +12,10 @@ test("the homepage renderer embeds safe minimal data in the existing HTML templa
   assert.match(serverSource, /serializeJsonForHtml\(prerenderData\)/);
 });
 
-test("the homepage renders durable SEO content and hydrates homepage prerender data", () => {
+test("the homepage hydrates its prerendered featured games", () => {
   const homeSource = source("../pages/Home.tsx");
   const mainSource = source("../../main.tsx");
 
-  assert.match(homeSource, /<h1[^>]*>\s*Compara precios de juegos de mesa en México\s*<\/h1>/);
   assert.match(homeSource, /Juegos destacados/);
   assert.match(homeSource, /usePrerenderedHomepage/);
   assert.match(mainSource, /prerenderData\?\.homepage/);
