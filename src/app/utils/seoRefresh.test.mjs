@@ -176,7 +176,10 @@ async function environment(t, workerSource = "export const fixture = true;") {
   await writeFile(join(runtimeDirectory, "static", "assets", "fixture.js"), "immutable client asset");
   await writeFile(join(runtimeDirectory, "template.html"), '<html><head><meta name="robots" content="index, follow" /><link rel="canonical" href="https://www.ludoradar.mx/" /></head><body><div id="root"></div></body></html>');
   await writeFile(join(runtimeDirectory, "entry-server.mjs"), `
-    export function renderHomepageDocument({template}) { return template.replace('<div id="root"></div>', '<div id="root">home<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a></div>'); }
+    export function renderHomepageDocument({template}) { return template.replace('<div id="root"></div>', '<div id="root">home<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a><a href="/que-es-ludo-radar">about</a></div>'); }
+    export function renderAboutDocument({template}) { return {canonicalPath:'/que-es-ludo-radar',
+      document:template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx/que-es-ludo-radar"')
+        .replace('<div id="root"></div>', '<div id="root">About</div>')}; }
     export function renderCatalogDocument({model,template}) { return { canonicalPath: model.canonicalPath,
       document: template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx'+model.canonicalPath+'"')
         .replace('<div id="root"></div>', '<div id="root">'+(model.items ?? []).map(item => '<a href="'+item.canonicalPath+'">game</a>').join('')+'</div>') }; }
@@ -211,7 +214,7 @@ test("changed data publishes new HTML without compilation and preserves unchange
   const second = await refreshSeo({ ...config, fetchImpl: feed([item(1, 400), item(2)]).fetchImpl, now: () => "2026-09-08T12:00:00Z" });
   assert.equal(first.status, "complete");
   assert.equal(second.rendered, 2);
-  assert.equal(second.reused, 3);
+  assert.equal(second.reused, 4);
   assert.match(await readFile(join(config.livePath, "game/1/game-1.html"), "utf8"), /price 400/);
   assert.match(await readFile(join(firstLive, "game/1/game-1.html"), "utf8"), /price 350/);
   assert.equal(await readFile(join(config.livePath, "assets/fixture.js"), "utf8"), "immutable client asset");
@@ -269,7 +272,7 @@ test("cold generation reads each HTML once and records the complete exact-byte i
   assert.ok([...reads.values()].every(count => count === 1), `HTML read counts: ${[...reads.values()]}`);
   const validation = JSON.parse(await readFile(join(result.stageDirectory, "validation.json"), "utf8"));
   assert.deepEqual(Object.keys(validation.files).sort(), ["assets/fixture.js", "icon.bin", "index.html", "categorias.html",
-    "juegos-de-mesa.html", "game/1/game-1.html", "game/2/game-2.html", "robots.txt", "sitemap.xml"].sort());
+    "juegos-de-mesa.html", "game/1/game-1.html", "game/2/game-2.html", "que-es-ludo-radar.html", "robots.txt", "sitemap.xml"].sort());
   for (const [file, hash] of Object.entries(validation.files)) assert.equal(hash, await fileHash(join(result.stageDirectory, "public", file)), file);
 });
 
@@ -341,7 +344,7 @@ test("failed export or renderer leaves live generation untouched and records fai
   assert.equal(await realpath(config.livePath), original);
   const broken = await environment(t);
   const brokenFile = join(broken.runtimeDirectory, "entry-server.mjs");
-  await writeFile(brokenFile, 'export function renderHomepageDocument(){throw new Error("render failed")}');
+  await writeFile(brokenFile, 'export function renderAboutDocument(){throw new Error("render failed")}');
   const releasePath = join(broken.runtimeDirectory, "release.json");
   const release = JSON.parse(await readFile(releasePath, "utf8"));
   release.uiSha = "sha-b";
@@ -560,7 +563,7 @@ test("spool cleanup failure preserves the original renderer failure and still re
   const previous = await realpath(config.livePath);
   const broken = await environment(t);
   const brokenFile = join(broken.runtimeDirectory, "entry-server.mjs");
-  await writeFile(brokenFile, 'export function renderHomepageDocument(){throw new Error("Original renderer failure")}');
+  await writeFile(brokenFile, 'export function renderAboutDocument(){throw new Error("Original renderer failure")}');
   const releasePath = join(broken.runtimeDirectory, "release.json");
   const release = JSON.parse(await readFile(releasePath, "utf8"));
   release.uiSha = "sha-b";

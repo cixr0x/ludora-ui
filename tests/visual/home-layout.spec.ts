@@ -112,6 +112,8 @@ async function mockCatalog(page: Page) {
 test("home catalog keeps its responsive visual layout", async ({ page }) => {
   await mockCatalog(page);
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("region", { name: "Uso de cookies" })
+    .getByRole("button", { name: "Aceptar", exact: true }).click();
 
   const renderedRows = page.locator('[data-row-image-status="visible"]');
   await expect(renderedRows).toHaveCount(frontPageRows.length);

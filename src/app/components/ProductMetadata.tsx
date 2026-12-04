@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import type { GameDetail } from "../data/games";
 import { productSeoMetadata } from "../utils/productSeo.js";
 import {
+  ABOUT_PAGE_METADATA,
   DEFAULT_SITE_URL,
   HOME_DESCRIPTION,
   HOME_TITLE,
@@ -73,6 +74,10 @@ export function RouteMetadata() {
   const { pathname } = useLocation();
   useEffect(() => {
     if (/^\/(?:game|juegos-de-mesa|categorias|categoria)(?:\/|$)/.test(pathname)) return;
+    if (/^\/que-es-ludo-radar\/?$/i.test(pathname)) {
+      applyPageMetadata(ABOUT_PAGE_METADATA, true);
+      return;
+    }
     if (pathname === "/") resetProductMetadata();
     else applyPageMetadata({ title: HOME_TITLE, description: HOME_DESCRIPTION, canonicalPath: "/" }, false);
   }, [pathname]);
