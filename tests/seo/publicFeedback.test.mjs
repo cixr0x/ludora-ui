@@ -214,7 +214,9 @@ test("feedback closes on browser Back and leaves the footer attribution clear", 
           await page.clock.fastForward(1_000);
           await expect(dialog.getByRole("alert")).toHaveText("No pudimos enviar el mensaje. Intenta de nuevo.");
           await expect.poll(() => failedRequests).toContain("net::ERR_ABORTED");
-          await expect.poll(() => reports).toContainEqual({ operation: "contact", method: "POST", kind: "timeout" });
+          await expect.poll(() => reports).toContainEqual({
+            operation: "contact", endpoint: "/api/contact", method: "POST", kind: "timeout", durationMs: expect.any(Number),
+          });
           await expect(message).toBeEditable();
           await expect(message).toHaveValue("Comentario que quiero conservar.");
           await expect(submit).toBeEnabled();
