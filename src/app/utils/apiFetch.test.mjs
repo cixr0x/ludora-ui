@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createApiFetch } from './apiFetch.js';
 
 test('reports an HTTP failure without sending a query or changing the response', async () => {
-  const requestId = 'd6fabc55-5425-4caa-8ef7-df765d46c99f';
+  const requestId = 'a123456789abcdef0123456789abcdef';
   const response = new Response('', { status: 502, headers: { 'X-Request-Id': requestId } });
   const sent = [];
   const fetchApi = createApiFetch('https://example.test', (url, init) => {
@@ -14,8 +14,10 @@ test('reports an HTTP failure without sending a query or changing the response',
 
   assert.equal(await fetchApi('/api/items/semantic-search?q=secret'), response);
   assert.equal(sent[1].url, 'https://example.test/api/client-errors');
-  assert.deepEqual(JSON.parse(sent[1].init.body), {
-    operation: 'items', method: 'GET', kind: 'http', status: 502, requestId,
+  const { durationMs, ...failure } = JSON.parse(sent[1].init.body);
+  assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
+  assert.deepEqual(failure, {
+    operation: 'items', endpoint: '/api/items/semantic-search', method: 'GET', kind: 'http', status: 502, requestId,
   });
 });
 
@@ -32,10 +34,15 @@ test('reports timeouts and preserves the error while skipping intentional cancel
 
   await assert.rejects(fetchApi('/api/events/banner'), { name: 'AbortError' });
   await assert.rejects(fetchApi('/api/contact', { method: 'POST' }), (error) => error === timeout);
-  assert.deepEqual(sent, [{ operation: 'contact', method: 'POST', kind: 'timeout' }]);
+  assert.equal(sent.length, 1);
+  const { durationMs, ...failure } = sent[0];
+  assert.ok(Number.isInteger(durationMs) && durationMs >= 0);
+  assert.deepEqual(failure, { operation: 'contact', endpoint: '/api/contact', method: 'POST', kind: 'timeout' });
 });
 
-test('reports a successful response whose body transfer fails', async () => {
+test('reports a body failure from the original request start using a stable endpoint', async (t) => {
+  let now = 10;
+  t.mock.method(performance, 'now', () => now);
   const response = new Response(new ReadableStream({
     start(controller) { controller.error(new TypeError('private transport detail')); },
   }));
@@ -45,7 +52,9 @@ test('reports a successful response whose body transfer fails', async () => {
     return Promise.resolve(response);
   });
 
-  const rawResponse = await fetchApi('/api/items?private=secret');
-  await assert.rejects(fetchApi.read('/api/items?private=secret', rawResponse, () => rawResponse.json()), TypeError);
-  assert.deepEqual(sent, [{ operation: 'items', method: 'GET', kind: 'network' }]);
+  const path = '/api/items/456/expansions?private=secret';
+  const rawResponse = await fetchApi(path);
+  now = 37;
+  await assert.rejects(fetchApi.read(path, rawResponse, () => rawResponse.json()), TypeError);
+  assert.deepEqual(sent, [{ operation: 'items', endpoint: '/api/items/:id/expansions', method: 'GET', kind: 'network', durationMs: 27 }]);
 });
