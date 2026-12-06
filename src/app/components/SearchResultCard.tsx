@@ -7,20 +7,25 @@ import { ExpansionBadge } from "./ExpansionBadge";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 
 export const SEARCH_RESULT_GRID_CLASS = "grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]";
+export const DISCOVERY_RESULT_LIST_CLASS = "grid grid-cols-1 gap-4";
 
-export function SearchResultCard({ game, description, children }: {
+export function SearchResultCard({ game, description, children, variant = "search" }: {
   game: CatalogSearchResult & { canonicalPath?: string };
   description?: string;
   children?: ReactNode;
+  variant?: "search" | "discovery";
 }) {
   const titleId = `search-result-title-${game.id}`;
+  const coverClass = variant === "discovery"
+    ? "relative h-32 w-28 shrink-0 overflow-hidden rounded-md sm:h-40 sm:w-36"
+    : "relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24";
   return (
     <Link
       to={game.canonicalPath ?? productPath(game.id, game.name)}
       aria-labelledby={titleId}
       className="group flex min-w-0 items-start gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 transition-colors hover:border-fuchsia-500/40 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-fuchsia-400"
     >
-      <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24">
+      <div className={coverClass}>
         {game.image ? (
           <ImageWithFallback src={game.image} alt={game.name} className="block h-full w-full object-contain" />
         ) : (

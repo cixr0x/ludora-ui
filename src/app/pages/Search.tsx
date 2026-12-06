@@ -10,7 +10,7 @@ import {
   type CatalogFilterOptions,
   type CatalogSearchResult,
 } from "../data/catalog";
-import { SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "../components/SearchResultCard";
+import { DISCOVERY_RESULT_LIST_CLASS, SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "../components/SearchResultCard";
 import { SiteHeader } from "../components/SiteHeader";
 import { t } from "../data/translations";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
@@ -940,9 +940,14 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
             </div>
           ) : (
             <>
-              <div aria-label="Resultados de juegos" className={SEARCH_RESULT_GRID_CLASS}>
+              <div aria-label="Resultados de juegos" className={isLudoscopio ? DISCOVERY_RESULT_LIST_CLASS : SEARCH_RESULT_GRID_CLASS}>
                 {results.map((game) => (
-                  <SearchResultCard key={game.id} game={game} description={isLudoscopio ? game.shortDescription : undefined} />
+                  <SearchResultCard
+                    key={game.id}
+                    game={game}
+                    description={isLudoscopio ? game.shortDescription : undefined}
+                    variant={isLudoscopio ? "discovery" : "search"}
+                  />
                 ))}
               </div>
               {!isLudoscopio && (

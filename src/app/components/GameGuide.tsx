@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { fetchGuide, type ApiDiscoveryResultItem, type GuideAnswers } from "../api/catalog";
 import { mapApiItemToSearchResult } from "../data/catalog";
 import { RADAR_PATH } from "../utils/discoveryRoutes";
-import { SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "./SearchResultCard";
+import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
 export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
 const durations = {
@@ -81,13 +81,13 @@ function GuideResults({ answers }: { answers: GuideAnswers }) {
     {error ? <div role="alert">No pudimos consultar las sugerencias. <button className={textLink} onClick={() => setAttempt(i => i + 1)}>Reintentar</button></div>
       : !games ? <p role="status">Buscando juegos…</p>
       : !games.length ? <p className="text-neutral-300">No encontramos juegos que cumplan todas tus preferencias. Puedes cambiar las respuestas para ampliar la búsqueda.</p>
-      : <div className={SEARCH_RESULT_GRID_CLASS}>{games.map(item => {
+      : <div className={DISCOVERY_RESULT_LIST_CLASS}>{games.map(item => {
         const game = mapApiItemToSearchResult(item);
         const reasons = [`Admite ${players} ${players === "1" ? "persona" : "personas"} (${item.min_players}–${item.max_players} jugadores)`];
         if (minutes !== "any") reasons.push(`Hasta ${item.max_minutes} min`);
         if (complexity !== "any") reasons.push(`Complejidad ${Number(item.complexity).toLocaleString("es-MX", { maximumFractionDigits: 2 })}/5`);
         if (style !== "any") reasons.push(styleReasons[style]);
-        return <SearchResultCard key={game.id} game={game} description={game.shortDescription}>
+        return <SearchResultCard key={game.id} game={game} description={game.shortDescription} variant="discovery">
           <p className="mt-2 text-sm text-neutral-300">{reasons.join(" · ")}</p>
         </SearchResultCard>;
       })}</div>}

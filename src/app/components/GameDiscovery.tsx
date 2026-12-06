@@ -8,7 +8,7 @@ import { discoveryPath, RADAR_PATH, readDiscoveryIds } from "../utils/discoveryR
 import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 import { RelatedRow, type RelatedRowPosition } from "./RelatedRow";
-import { SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "./SearchResultCard";
+import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
 const textLink = "inline-flex min-h-10 items-center gap-2 text-sm text-fuchsia-300 hover:underline";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fuchsia-500 px-4 py-2 font-medium text-white hover:bg-fuchsia-400 disabled:opacity-50";
@@ -160,8 +160,8 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
         {!mix && <Link className={textLink} state={{ radarSeeds: seeds }} to={discoveryPath("mix", ids)}><Shuffle className="size-4" />Mezclar con otro juego</Link>}
       </div>
     </div>
-    {matches?.length ? <div className={SEARCH_RESULT_GRID_CLASS} aria-label="Recomendaciones">
-      {matches.map(game => <SearchResultCard key={game.id} game={game} description={game.shortDescription}>
+    {matches?.length ? <div className={DISCOVERY_RESULT_LIST_CLASS} aria-label="Recomendaciones">
+      {matches.map(game => <SearchResultCard key={game.id} game={game} description={game.shortDescription} variant="discovery">
         {mix && <p className="mt-2 text-sm font-medium text-fuchsia-300">Combina {game.sources.length} de {seeds.length} juegos</p>}
         <ul className="mt-2 space-y-1 text-sm text-neutral-300">
           {game.sources.map(source => <li key={source.seed_id}><strong>De {seeds.find(seed => seed.id === Number(source.seed_id))?.name}</strong>
