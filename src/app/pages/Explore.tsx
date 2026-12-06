@@ -84,19 +84,19 @@ function DiscoveryHub() {
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Ludo Radar</h1>
       <h2 className="sr-only text-lg text-neutral-300 sm:not-sr-only sm:mt-5">¿Por dónde quieres empezar?</h2>
-      <ul className="mt-2 space-y-2 sm:mt-4 sm:space-y-3">
+      <ul className="mt-2 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3">
         {tools.map(({ to, image, name, description }) => (
           <li key={to}>
             <Link
               to={to}
-              className="flex items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900 p-2 transition-colors hover:border-fuchsia-400/70 hover:bg-neutral-800/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400 sm:gap-5 sm:p-3"
+              className="flex h-full flex-col items-start gap-3 rounded-2xl border border-neutral-800 bg-neutral-900 p-2 transition-colors hover:border-fuchsia-400/70 hover:bg-neutral-800/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400 sm:p-3 md:flex-row md:items-center md:gap-5"
             >
               <img src={image} alt="" className="size-18 shrink-0 rounded-xl object-cover sm:size-24 lg:size-28" />
               <div className="min-w-0 flex-1">
                 <h3 className="text-lg font-semibold leading-tight sm:text-xl">{name}</h3>
                 <p className="mt-1 text-sm text-neutral-300 sm:text-base">{description}</p>
               </div>
-              <ArrowRight className="mr-2 hidden size-5 shrink-0 text-neutral-400 sm:block" aria-hidden="true" />
+              <ArrowRight className="mr-2 hidden size-5 shrink-0 text-neutral-400 md:block" aria-hidden="true" />
             </Link>
           </li>
         ))}
