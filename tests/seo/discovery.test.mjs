@@ -205,6 +205,24 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     const sections = page.getByRole("navigation", { name: "Secciones de Explorar" });
     const contextBar = page.getByText("Encuentra tu próximo juego", { exact: true }).locator("..");
     const contextSections = contextBar.locator(sections);
+    const homeCallout = page.getByRole("main").getByRole("link", { name: "Ludo Radar", exact: true });
+    await page.goto(origin);
+    await expect(homeCallout).toHaveAttribute("href", "/search?tab=radar");
+    await homeCallout.click();
+    await expect(page).toHaveURL(`${origin}/search?tab=radar`);
+    for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Brújula de mesa"]) {
+      await expect(page.getByRole("main").getByRole("link", { name: tool })).toBeVisible();
+    }
+    await page.goBack();
+    await page.getByRole("button", { name: "Cerrar sugerencia de Ludo Radar" }).click();
+    await page.reload();
+    await expect(homeCallout).toHaveCount(0);
+
+    await page.goto(`${origin}/search?ludoscopio=open`);
+    await expect(page).toHaveURL(`${origin}/search?tab=radar`);
+    await page.goBack();
+    await expect(page).toHaveURL(`${origin}/`);
+
     await page.goto(origin + "/categoria/7/estrategia");
     await expect(page.getByPlaceholder("Nombre, temática, mecánica…")).toBeVisible();
     await expect(sections).toHaveCount(0);

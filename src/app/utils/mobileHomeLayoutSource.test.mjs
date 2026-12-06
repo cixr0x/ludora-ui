@@ -17,7 +17,7 @@ test("home places the Ludo Radar dismiss control after its primary action", () =
 
   assert.match(
     calloutSource,
-    /onClick=\{onTrigger\}[\s\S]*?<SearchIcon[\s\S]*?Ludo Radar[\s\S]*?\{onDismiss && \([\s\S]*?aria-label="Cerrar sugerencia de Ludo Radar"/,
+    /\{action\}[\s\S]*?aria-label="Cerrar sugerencia de Ludo Radar"/,
   );
 });
 
@@ -27,7 +27,8 @@ test("semantic search uses Ludo Radar wording and magnifier icons on public surf
 
   assert.doesNotMatch(calloutSource, /<Sparkles/);
   assert.match(calloutSource, /Prueba nuestro Ludo Radar/);
-  assert.match(calloutSource, /Buscar con Ludo Radar/);
+  assert.match(calloutSource, /<Link[\s\S]*?to=\{RADAR_PATH\}[\s\S]*?<SearchIcon[\s\S]*?Ludo Radar\s*<\/Link>/);
+  assert.doesNotMatch(calloutSource, /<Dialog|<form/);
   assert.match(searchSource, /<SearchIcon className="mt-0\.5 h-4 w-4 flex-none text-fuchsia-300" \/>/);
   assert.match(searchSource, />Ludo Radar<\/p>/);
   assert.match(searchSource, /Consultando Ludo Radar\.\.\./);

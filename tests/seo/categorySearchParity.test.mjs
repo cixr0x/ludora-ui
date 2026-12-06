@@ -204,13 +204,15 @@ test("Ludoscopio applies Explore filters, refines on the server, and ignores res
     });
 
     await page.goto(origin + "/search");
-    await page.getByRole("button", { name: "Ludo Radar", exact: true }).click();
+    await page.getByRole("main").getByRole("link", { name: "Ludo Radar", exact: true }).click();
+    await expect(page).toHaveURL(`${origin}/search?tab=radar`);
+    await page.getByRole("link", { name: /^En tus palabras/ }).click();
     await page.getByLabel("Describe la experiencia").fill(prompt);
-    await page.getByRole("button", { name: "Buscar con Ludo Radar" }).click();
+    await page.getByRole("button", { name: "Buscar juegos", exact: true }).click();
     await expect(page.getByText("Primera coincidencia", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "7", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Estrategia, desactivar filtro", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Tema")).toHaveValue("piratas");
+    await expect(page.getByLabel("Tema", { exact: true })).toHaveValue("piratas");
     await page.getByRole("button", { name: "Máximo 35 min, desactivar filtro" }).click();
     await expect(page.getByText("Coincidencia adicional", { exact: true })).toBeVisible();
     assert.deepEqual(submissions.map(({ prompt, filters }) => prompt ?? filters), [
@@ -219,7 +221,7 @@ test("Ludoscopio applies Explore filters, refines on the server, and ignores res
 
     await page.reload();
     await expect(page.getByText("Coincidencia adicional", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Tema")).toHaveValue("piratas");
+    await expect(page.getByLabel("Tema", { exact: true })).toHaveValue("piratas");
     assert.equal(submissions.length, 2);
     await page.getByRole("button", { name: "Quitar tema" }).click();
     await expect.poll(() => submissions.length).toBe(3);

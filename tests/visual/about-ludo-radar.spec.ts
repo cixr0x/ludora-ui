@@ -47,9 +47,10 @@ test("the footer opens the Ludo Radar About page and its catalog and discovery l
   await expect(content.getByText("Jugadores", { exact: true })).toBeVisible();
   await page.goBack();
 
+  await expect(discoveryLink).toHaveAttribute("href", "/search?tab=radar");
   await discoveryLink.click();
-  await expect(page.getByRole("dialog", { name: "Ludo Radar" })
-    .getByRole("textbox", { name: "Describe la experiencia" })).toBeVisible();
+  await expect(page).toHaveURL(/\/search\?tab=radar$/);
+  await expect(page.getByRole("link", { name: /^En tus palabras/ })).toBeVisible();
 });
 
 test("the About page shows fixed coverage figures without requesting the homepage feed", async ({ page }) => {

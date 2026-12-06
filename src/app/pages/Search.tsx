@@ -267,8 +267,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     return cached && { ...cached, results: cached.results.map(mapCachedSearchResult) };
   });
   const ludoscopioParam = routeParams.get("ludoscopio")?.trim();
-  const shouldOpenLudoscopio = ludoscopioParam === "open";
-  const requestedLudoscopioPrompt = ludoscopioParam && !shouldOpenLudoscopio
+  const requestedLudoscopioPrompt = ludoscopioParam && ludoscopioParam !== "open"
     ? ludoscopioParam : routeParams.get("ludoscopioPrompt")?.trim();
   const mode = location.state?.exploreResultMode;
   const routedLudoscopio = location.state?.ludoscopioSearch as LudoscopioSearchState | undefined;
@@ -577,8 +576,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
 
   useEffect(() => {
     if (requestedLudoscopioPrompt) void handleLudoscopioSearch(requestedLudoscopioPrompt, true).catch(() => {});
-    else if (shouldOpenLudoscopio) setSearchParams(searchParams, { replace: true });
-  }, [handleLudoscopioSearch, requestedLudoscopioPrompt, searchParams, setSearchParams, shouldOpenLudoscopio]);
+  }, [handleLudoscopioSearch, requestedLudoscopioPrompt]);
 
   useEffect(() => {
     if (isLudoscopio || !hasMore || isResultsLoading) return;
@@ -651,11 +649,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                 </button>
               )}
             </div>
-            <LudoscopioCallout
-              className="mt-3"
-              initialOpen={shouldOpenLudoscopio}
-              onSearch={handleLudoscopioSearch}
-            />
+            <LudoscopioCallout className="mt-3" />
           </div>
 
           {/* Player count */}

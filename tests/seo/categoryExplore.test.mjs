@@ -115,9 +115,13 @@ test("Ludo Radar submission from a category enters Search and consumes its promp
       } } } });
     });
     await page.goto(`${origin}${category}`);
-    await page.getByRole("button", { name: "Ludo Radar", exact: true }).click();
+    const radarLink = page.getByRole("main").getByRole("link", { name: "Ludo Radar", exact: true });
+    assert.equal(await radarLink.getAttribute("href"), "/search?tab=radar");
+    await radarLink.click();
+    await page.waitForURL(`${origin}/search?tab=radar`);
+    await page.getByRole("link", { name: /^En tus palabras/ }).click();
     await page.getByLabel("Describe la experiencia").fill("juegos cooperativos");
-    await page.getByRole("button", { name: "Buscar con Ludo Radar", exact: true }).click();
+    await page.getByRole("button", { name: "Buscar juegos", exact: true }).click();
     await page.waitForURL(url => url.pathname === "/search");
     await page.getByText("Resultados para “juegos cooperativos”", { exact: true }).waitFor();
     await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(error => {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { GameRow } from "../components/GameRow";
 import { HomeEventBanner } from "../components/HomeEventBanner";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
@@ -19,11 +19,6 @@ export function Home() {
   const prerendered = usePrerenderedHomepage();
   const featuredGames = prerendered?.featuredGames ?? [];
   const rows = frontPage?.rows ?? [];
-  const navigate = useNavigate();
-
-  const handleLudoscopioOpen = useCallback(() => {
-    navigate("/search?ludoscopio=open");
-  }, [navigate]);
 
   const handleLudoscopioDismiss = useCallback(() => {
     dismissHomeLudoscopioCallout();
@@ -78,7 +73,6 @@ export function Home() {
               className="xl:flex xl:items-center xl:justify-between xl:gap-5"
               messageClassName="xl:whitespace-nowrap"
               onDismiss={handleLudoscopioDismiss}
-              onTrigger={handleLudoscopioOpen}
             />
           </div>
         )}

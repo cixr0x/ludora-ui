@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CirclePlay, Compass, Search, SlidersHorizontal }
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { SiteHeader } from "../components/SiteHeader";
+import { RADAR_PATH } from "../utils/discoveryRoutes";
 
 const discoveryTools = [
   { name: "En tus palabras", description: "Describe lo que se te antoja jugar." },
@@ -91,7 +92,7 @@ export function AboutLudoRadar() {
 
           <div className="flex flex-wrap gap-3 lg:col-span-2">
             <Link
-              to="/search?ludoscopio=open"
+              to={RADAR_PATH}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-fuchsia-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
             >
               Probar el descubridor

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { SearchContextBar } from "../components/SearchContextBar";
 import { discoveryPath, RADAR_PATH } from "../utils/discoveryRoutes";
 import { GameDiscovery } from "../components/GameDiscovery";
@@ -37,7 +37,12 @@ function FreeTextSearch() {
 
 export function Explore() {
   const [params] = useSearchParams();
-  if (params.get("tab") !== "radar") return <Search showExploreTabs />;
+  if (params.get("tab") !== "radar") {
+    if (params.get("ludoscopio")?.trim() === "open" && !params.get("ludoscopioPrompt")?.trim()) {
+      return <Navigate to={RADAR_PATH} replace />;
+    }
+    return <Search showExploreTabs />;
+  }
   const tool = params.get("tool");
   let content = <DiscoveryHub />;
   if (tool === "palabras") content = <FreeTextSearch />;
