@@ -223,7 +223,7 @@ test("Ludoscopio applies Explore filters, refines on the server, and ignores res
     assert.equal(submissions.length, 2);
     await page.getByRole("button", { name: "Quitar tema" }).click();
     await expect.poll(() => submissions.length).toBe(3);
-    await page.getByRole("button", { name: /Borrar todo/ }).click();
+    await page.getByRole("button", { name: /^Borrar filtros \(/ }).click();
     releaseResponse();
     await expect(page.getByText("Juego 001", { exact: true })).toBeVisible();
     await expect(page.getByText("Coincidencia adicional", { exact: true })).toHaveCount(0);

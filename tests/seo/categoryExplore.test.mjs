@@ -205,7 +205,7 @@ test("editing category landing filters transitions to persistent noindex Search 
       { params: { category_ids: "7", playtimes: "short" }, act: () => page.getByRole("button", { name: "Corta · <45m", exact: true }).click() },
       { params: { category_ids: "7", complexity_min: "3", complexity_max: "3" }, act: () => page.locator("aside").getByRole("button", { name: "3", exact: true }).last().click() },
       { params: { category_ids: "7", q: "azul" }, act: () => page.getByPlaceholder("Nombre, temática, mecánica…").fill("azul") },
-      { params: {}, act: () => page.getByRole("button", { name: /^Borrar todo \(/ }).click() },
+      { params: {}, act: () => page.getByRole("button", { name: /^Borrar filtros \(/ }).click() },
     ];
     for (const scenario of scenarios) {
       await page.goto(`${origin}${category}/pagina/2`); await page.waitForLoadState("networkidle");

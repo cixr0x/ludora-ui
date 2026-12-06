@@ -619,7 +619,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                 className={`${showExploreTabs ? "" : "ml-auto "}text-xs text-neutral-500 hover:text-fuchsia-300 transition-colors flex items-center gap-1`}
               >
                 <X className="w-3 h-3" />
-                Borrar todo ({activeFilterCount})
+                Borrar filtros ({activeFilterCount})
               </button>
             )}
           </SearchContextBar>
