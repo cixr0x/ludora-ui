@@ -137,8 +137,8 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
     <h1 className="mt-3 text-3xl font-bold">{mix ? "La Mezcladora" : "Si te gustó…"}</h1>
     <p className="mt-2 text-neutral-300">{mix ? "Elige dos o tres juegos para descubrir cuáles combinan sus mecánicas." : "Elige un juego que te guste para encontrar otros con rasgos en común."}</p>
     <div className="mt-6 max-w-2xl space-y-4">
-      {seeds.length > 0 && <SeedChips seeds={seeds} onRemove={id => select(seeds.filter(seed => seed.id !== id))} />}
       {canChoose && <GamePicker chosen={seeds} onChoose={choose} inputRef={pickerInput} />}
+      {seeds.length > 0 && <SeedChips seeds={seeds} onRemove={id => select(seeds.filter(seed => seed.id !== id))} />}
       {mix && <button ref={canChoose ? undefined : restorePopularFocus} type="button" disabled={seeds.length < 2} className={primary}
         onClick={() => navigate(discoveryPath(mode, ids, true), { state: { radarSeeds: seeds } })}>
         <Shuffle className="size-4" aria-hidden="true" /> Encontrar la mezcla
