@@ -2,20 +2,20 @@ import { useEffect, useRef, useState, type MutableRefObject, type RefObject } fr
 import { ArrowLeft, Plus, Search, Shuffle, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { fetchDiscovery, fetchItem, fetchPopularDiscoveryGames, fetchSearchResults, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
-import { mapApiItemToGame } from "../data/catalog";
+import { mapApiItemToGame, mapApiItemToSearchResult, type CatalogSearchResult } from "../data/catalog";
 import type { Game } from "../data/games";
 import { discoveryPath, RADAR_PATH, readDiscoveryIds } from "../utils/discoveryRoutes";
 import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
-import { productPath } from "../utils/productRoutes.js";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 import { RelatedRow, type RelatedRowPosition } from "./RelatedRow";
+import { SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "./SearchResultCard";
 
 const textLink = "inline-flex min-h-10 items-center gap-2 text-sm text-fuchsia-300 hover:underline";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fuchsia-500 px-4 py-2 font-medium text-white hover:bg-fuchsia-400 disabled:opacity-50";
-type Result = Game & { sources: DiscoverySource[] };
+type Result = CatalogSearchResult & { sources: DiscoverySource[] };
 
-function Cover({ game, large = false }: { game: Game; large?: boolean }) {
-  return game.image ? <ImageWithFallback src={game.image} alt="" className={`${large ? "size-16 sm:size-20" : "size-10"} shrink-0 rounded object-contain`} /> : null;
+function Cover({ game }: { game: Game }) {
+  return game.image ? <ImageWithFallback src={game.image} alt="" className="size-10 shrink-0 rounded object-contain" /> : null;
 }
 
 function GamePicker({ chosen, onChoose, inputRef }: {
@@ -103,7 +103,7 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
         const data = await fetchDiscovery(mode, requested, controller.signal);
         if (controller.signal.aborted) return;
         setSeeds(data.seeds.map(item => mapApiItemToGame(item)));
-        setMatches(data.results.map(item => ({ ...mapApiItemToGame(item), sources: item.sources })));
+        setMatches(data.results.map(item => ({ ...mapApiItemToSearchResult(item), sources: item.sources })));
       } else {
         const data = await Promise.all(requested.map(id => fetchItem(id, controller.signal)));
         if (controller.signal.aborted) return;
@@ -160,17 +160,14 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
         {!mix && <Link className={textLink} state={{ radarSeeds: seeds }} to={discoveryPath("mix", ids)}><Shuffle className="size-4" />Mezclar con otro juego</Link>}
       </div>
     </div>
-    {matches?.length ? <div className="grid gap-3" aria-label="Recomendaciones">
-      {matches.map(game => <article key={game.id} className="rounded-xl border border-neutral-800 bg-neutral-900 p-4">
-        <Link to={productPath(game.id, game.name)} className="inline-flex items-center gap-3 hover:text-fuchsia-300">
-          <Cover game={game} large /><h2 className="text-lg font-semibold">{game.name}</h2>
-        </Link>
+    {matches?.length ? <div className={SEARCH_RESULT_GRID_CLASS} aria-label="Recomendaciones">
+      {matches.map(game => <SearchResultCard key={game.id} game={game} description={game.shortDescription}>
         {mix && <p className="mt-2 text-sm font-medium text-fuchsia-300">Combina {game.sources.length} de {seeds.length} juegos</p>}
         <ul className="mt-2 space-y-1 text-sm text-neutral-300">
           {game.sources.map(source => <li key={source.seed_id}><strong>De {seeds.find(seed => seed.id === Number(source.seed_id))?.name}</strong>
             {" · "}{source.traits.map(trait => trait.name).join(", ")}</li>)}
         </ul>
-      </article>)}
+      </SearchResultCard>)}
     </div> : <p className="text-neutral-300">{mix ? "No encontramos una combinación de mecánicas para esta mezcla. Prueba con otro juego." : "No encontramos otros juegos con rasgos en común."}</p>}
   </>;
 }

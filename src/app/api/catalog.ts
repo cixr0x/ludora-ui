@@ -65,6 +65,7 @@ export interface ApiItem {
   year_published?: number | null;
   description?: string;
   description_es?: string;
+  short_description?: string | null;
   min_players?: number | null;
   max_players?: number | null;
   min_minutes?: number | null;
@@ -250,14 +251,14 @@ export async function fetchSearchResults(query?: ApiItemsQuery, signal?: AbortSi
 
 export type DiscoveryMode = "similar" | "mix";
 export type GuideAnswers = { players: string; minutes: string; complexity: string; style: string };
-export type GuideGame = ApiRelatedItem & Pick<ApiItem, "min_players" | "max_players" | "max_minutes" | "complexity">;
+export type ApiDiscoveryResultItem = ApiSearchResultItem & Pick<ApiItem, "short_description">;
 
 export function fetchPopularDiscoveryGames(signal: AbortSignal) {
   return fetchData<ApiRelatedItem[]>("/api/items/discovery/popular", signal);
 }
 
 export function fetchGuide(answers: GuideAnswers, signal: AbortSignal) {
-  return fetchData<GuideGame[]>(`/api/items/discovery/guide?${new URLSearchParams(answers)}`, signal);
+  return fetchData<ApiDiscoveryResultItem[]>(`/api/items/discovery/guide?${new URLSearchParams(answers)}`, signal);
 }
 export interface DiscoverySource {
   seed_id: number;
@@ -268,7 +269,7 @@ export async function fetchDiscovery(mode: DiscoveryMode, ids: number[], signal:
   const params = new URLSearchParams({ mode, ids: ids.join(",") });
   return fetchData<{
     seeds: ApiRelatedItem[];
-    results: (ApiRelatedItem & { sources: DiscoverySource[] })[];
+    results: (ApiDiscoveryResultItem & { sources: DiscoverySource[] })[];
   }>(`/api/items/discovery?${params}`, signal);
 }
 

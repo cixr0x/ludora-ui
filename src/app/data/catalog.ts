@@ -50,9 +50,10 @@ export interface CatalogGameSummary extends Game, CatalogGameStats {
   mechanicEntries: GameTaxonomyEntry[];
 }
 
-export type CatalogSearchResult = Game & CatalogGameStats;
+export type CatalogSearchResult = Game & CatalogGameStats & { shortDescription?: string };
 
 type CachedCatalogSearchResult = Game & Partial<CatalogGameStats> & {
+  shortDescription?: string;
   minPlayers?: number | null;
   maxPlayers?: number | null;
   minMinutes?: number | null;
@@ -232,8 +233,9 @@ export function mapApiItemToGame(item: ApiCatalogGameBase, extraGenre?: string):
   };
 }
 
-function mapApiItemToSearchResult(item: ApiCatalogGameBase & ApiCatalogGameStats): CatalogSearchResult {
-  return { ...mapApiItemToGame(item), ...mapApiItemStats(item) };
+export function mapApiItemToSearchResult(item: ApiCatalogGameBase & ApiCatalogGameStats & Pick<ApiItem, "short_description">): CatalogSearchResult {
+  const shortDescription = preferredText(item.short_description);
+  return { ...mapApiItemToGame(item), ...mapApiItemStats(item), ...(shortDescription ? { shortDescription } : {}) };
 }
 
 export function mapCachedSearchResult(result: CachedCatalogSearchResult): CatalogSearchResult {
@@ -249,6 +251,7 @@ export function mapCachedSearchResult(result: CachedCatalogSearchResult): Catalo
     ...stats,
     players: preferredText(result.players, stats.players),
     playTime: preferredText(result.playTime, stats.playTime),
+    shortDescription: preferredText(result.shortDescription) || undefined,
   };
 }
 

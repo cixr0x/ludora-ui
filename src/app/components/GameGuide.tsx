@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { fetchGuide, type GuideAnswers, type GuideGame } from "../api/catalog";
-import { mapApiItemToGame } from "../data/catalog";
+import { fetchGuide, type ApiDiscoveryResultItem, type GuideAnswers } from "../api/catalog";
+import { mapApiItemToSearchResult } from "../data/catalog";
 import { RADAR_PATH } from "../utils/discoveryRoutes";
-import { productPath } from "../utils/productRoutes.js";
-import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "./SearchResultCard";
 
 export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
 const durations = {
@@ -57,7 +56,7 @@ function AnswersForm({ initial }: { initial: GuideAnswers }) {
 }
 
 function GuideResults({ answers }: { answers: GuideAnswers }) {
-  const [games, setGames] = useState<GuideGame[]>();
+  const [games, setGames] = useState<ApiDiscoveryResultItem[]>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { players, minutes, complexity, style } = answers;
@@ -82,19 +81,15 @@ function GuideResults({ answers }: { answers: GuideAnswers }) {
     {error ? <div role="alert">No pudimos consultar las sugerencias. <button className={textLink} onClick={() => setAttempt(i => i + 1)}>Reintentar</button></div>
       : !games ? <p role="status">Buscando juegos…</p>
       : !games.length ? <p className="text-neutral-300">No encontramos juegos que cumplan todas tus preferencias. Puedes cambiar las respuestas para ampliar la búsqueda.</p>
-      : <div className="grid gap-3">{games.map(item => {
-        const game = mapApiItemToGame(item);
+      : <div className={SEARCH_RESULT_GRID_CLASS}>{games.map(item => {
+        const game = mapApiItemToSearchResult(item);
         const reasons = [`Admite ${players} ${players === "1" ? "persona" : "personas"} (${item.min_players}–${item.max_players} jugadores)`];
         if (minutes !== "any") reasons.push(`Hasta ${item.max_minutes} min`);
         if (complexity !== "any") reasons.push(`Complejidad ${Number(item.complexity).toLocaleString("es-MX", { maximumFractionDigits: 2 })}/5`);
         if (style !== "any") reasons.push(styleReasons[style]);
-        return <article key={game.id} className="rounded-xl border border-neutral-800 bg-neutral-900 p-4">
-          <Link to={productPath(game.id, game.name)} className="inline-flex items-center gap-3 hover:text-fuchsia-300">
-            {game.image && <ImageWithFallback src={game.image} alt="" className="size-16 rounded object-contain" />}
-            <h2 className="text-lg font-semibold">{game.name}</h2>
-          </Link>
+        return <SearchResultCard key={game.id} game={game} description={game.shortDescription}>
           <p className="mt-2 text-sm text-neutral-300">{reasons.join(" · ")}</p>
-        </article>;
+        </SearchResultCard>;
       })}</div>}
   </>;
 }
