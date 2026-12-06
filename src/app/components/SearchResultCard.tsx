@@ -16,20 +16,25 @@ export function SearchResultCard({ game, description, children, variant = "searc
   variant?: "search" | "discovery";
 }) {
   const titleId = `search-result-title-${game.id}`;
-  const coverClass = variant === "discovery"
+  const isDiscovery = variant === "discovery";
+  const layoutClass = isDiscovery
+    ? "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3"
+    : "flex min-w-0 items-start gap-3";
+  const coverClass = isDiscovery
     ? "relative h-32 w-28 shrink-0 overflow-hidden rounded-md sm:h-40 sm:w-36"
     : "relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24";
+  const secondaryTextSize = isDiscovery ? "text-sm" : "text-xs";
   return (
     <Link
       to={game.canonicalPath ?? productPath(game.id, game.name)}
       aria-labelledby={titleId}
-      className="group flex min-w-0 items-start gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 transition-colors hover:border-fuchsia-500/40 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-fuchsia-400"
+      className={`group ${layoutClass} rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 transition-colors hover:border-fuchsia-500/40 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-fuchsia-400`}
     >
       <div className={coverClass}>
         {game.image ? (
           <ImageWithFallback src={game.image} alt={game.name} className="block h-full w-full object-contain" />
         ) : (
-          <div aria-hidden="true" className="flex h-full items-center justify-center px-1 text-center text-xs text-neutral-500">
+          <div aria-hidden="true" className={`flex h-full items-center justify-center px-1 text-center ${secondaryTextSize} text-neutral-500`}>
             Imagen no disponible
           </div>
         )}
@@ -39,8 +44,8 @@ export function SearchResultCard({ game, description, children, variant = "searc
         <p id={titleId} className="text-sm font-semibold leading-snug text-neutral-200 transition-colors group-hover:text-white">
           {game.name}
         </p>
-        {game.altTitle && <p className="mt-0.5 text-xs text-neutral-400">{game.altTitle}</p>}
-        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-neutral-400">
+        {game.altTitle && <p className={`mt-0.5 ${secondaryTextSize} text-neutral-400`}>{game.altTitle}</p>}
+        <dl className={`mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 ${secondaryTextSize} text-neutral-400`}>
           <dt>Jugadores</dt>
           <dd className="text-neutral-200">{game.players}</dd>
           <dt>Duración</dt>
@@ -48,9 +53,10 @@ export function SearchResultCard({ game, description, children, variant = "searc
           <dt>Complejidad</dt>
           <dd className="text-neutral-200">{game.complexity ? `${game.complexity}/5` : "Sin registrar"}</dd>
         </dl>
-        {description && <p className="mt-2 text-xs text-neutral-300">{description}</p>}
-        {children}
+        {description && <p className={`mt-2 ${secondaryTextSize} text-neutral-300`}>{description}</p>}
+        {!isDiscovery && children}
       </div>
+      {isDiscovery && children && <div className="col-span-full [overflow-wrap:anywhere]">{children}</div>}
     </Link>
   );
 }
