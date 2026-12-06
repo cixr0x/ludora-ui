@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { ArrowLeft, Plus, Search, Shuffle, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { fetchDiscovery, fetchItem, fetchSearchResults, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
+import { fetchDiscovery, fetchItem, fetchPopularDiscoveryGames, fetchSearchResults, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
 import { mapApiItemToGame } from "../data/catalog";
 import type { Game } from "../data/games";
 import { discoveryPath, RADAR_PATH, readDiscoveryIds } from "../utils/discoveryRoutes";
 import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
 import { productPath } from "../utils/productRoutes.js";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { RelatedRow, type RelatedRowPosition } from "./RelatedRow";
 
 const textLink = "inline-flex min-h-10 items-center gap-2 text-sm text-fuchsia-300 hover:underline";
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fuchsia-500 px-4 py-2 font-medium text-white hover:bg-fuchsia-400 disabled:opacity-50";
@@ -17,7 +18,11 @@ function Cover({ game, large = false }: { game: Game; large?: boolean }) {
   return game.image ? <ImageWithFallback src={game.image} alt="" className={`${large ? "size-16 sm:size-20" : "size-10"} shrink-0 rounded object-contain`} /> : null;
 }
 
-function GamePicker({ chosen, onChoose }: { chosen: Game[]; onChoose: (game: Game) => void }) {
+function GamePicker({ chosen, onChoose, inputRef }: {
+  chosen: Game[];
+  onChoose: (game: Game) => void;
+  inputRef: RefObject<HTMLInputElement>;
+}) {
   const [input, setInput] = useState("");
   const query = homeSearchQuery(input);
   const [lookup, setLookup] = useState<{ query: string; games?: Game[]; error?: boolean }>();
@@ -40,7 +45,7 @@ function GamePicker({ chosen, onChoose }: { chosen: Game[]; onChoose: (game: Gam
       <label htmlFor="discovery-game" className="text-sm text-neutral-300">Buscar un juego por nombre</label>
       <div className="mt-2 flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 focus-within:border-fuchsia-400">
         <Search aria-hidden="true" className="size-4 shrink-0 text-neutral-400" />
-        <input id="discovery-game" type="search" autoComplete="off" placeholder="Escribe al menos dos letras" value={input}
+        <input ref={inputRef} id="discovery-game" type="search" autoComplete="off" placeholder="Escribe al menos dos letras" value={input}
           onChange={e => setInput(e.target.value)} className="min-h-11 w-full min-w-0 bg-transparent text-white outline-none" />
       </div>
       {query && <div className="mt-2" aria-live="polite">
@@ -71,7 +76,13 @@ function SeedChips({ seeds, onRemove }: { seeds: Game[]; onRemove?: (id: number)
   ))}</ul>;
 }
 
-function DiscoveryContent({ mode, ids, results }: { mode: DiscoveryMode; ids: number[]; results: boolean }) {
+function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }: {
+  mode: DiscoveryMode;
+  ids: number[];
+  results: boolean;
+  popularGames?: Game[];
+  popularPosition: MutableRefObject<RelatedRowPosition>;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const carried = location.state?.radarSeeds as Game[] | undefined;
@@ -104,8 +115,19 @@ function DiscoveryContent({ mode, ids, results }: { mode: DiscoveryMode; ids: nu
     return () => controller.abort();
   }, [mode, idsKey, results, attempt, loadedEditor]);
   const mix = mode === "mix";
+  const pickerInput = useRef<HTMLInputElement>(null);
   const select = (next: Game[]) => {
     navigate(discoveryPath(mode, next.map(seed => seed.id), !mix), { replace: mix, state: { radarSeeds: next } });
+  };
+  const canChoose = seeds.length < (mix ? 3 : 1);
+  const restorePopularFocus = (element: HTMLElement | null) => {
+    if (!element || popularPosition.current.focusIndex === null) return;
+    popularPosition.current.focusIndex = null;
+    element.focus();
+  };
+  const choose = (game: Game) => {
+    if (!canChoose || ids.includes(game.id)) return;
+    select([...seeds, game]);
   };
   if (error) return <div role="alert" className="space-y-2"><p>No pudimos consultar los juegos seleccionados.</p>
     <button type="button" className={textLink} onClick={() => setAttempt(i => i + 1)}>Reintentar</button>
@@ -116,15 +138,21 @@ function DiscoveryContent({ mode, ids, results }: { mode: DiscoveryMode; ids: nu
     <p className="mt-2 text-neutral-300">{mix ? "Elige dos o tres juegos para descubrir cuáles combinan sus mecánicas." : "Elige un juego que te guste para encontrar otros con rasgos en común."}</p>
     <div className="mt-6 max-w-2xl space-y-4">
       {seeds.length > 0 && <SeedChips seeds={seeds} onRemove={id => select(seeds.filter(seed => seed.id !== id))} />}
-      {seeds.length < (mix ? 3 : 1) && <GamePicker chosen={seeds} onChoose={game => select([...seeds, game])} />}
-      {mix && <button type="button" disabled={seeds.length < 2} className={primary}
+      {canChoose && <GamePicker chosen={seeds} onChoose={choose} inputRef={pickerInput} />}
+      {mix && <button ref={canChoose ? undefined : restorePopularFocus} type="button" disabled={seeds.length < 2} className={primary}
         onClick={() => navigate(discoveryPath(mode, ids, true), { state: { radarSeeds: seeds } })}>
         <Shuffle className="size-4" aria-hidden="true" /> Encontrar la mezcla
       </button>}
     </div>
+    {canChoose && !!popularGames?.length && <section className="mt-6">
+      <h2 className="mb-3 text-xl font-semibold">Juegos populares</h2>
+      <RelatedRow games={popularGames} selection={{ chosenIds: ids, onChoose: choose, position: popularPosition, fallbackFocus: pickerInput }} />
+    </section>}
   </>;
   return <>
-    <h1 className="mt-3 text-3xl font-bold">{mix ? "Resultados de tu mezcla" : `Si te gustó ${seeds[0]?.name}…`}</h1>
+    <h1 ref={mix ? undefined : restorePopularFocus} tabIndex={mix ? undefined : -1} className="mt-3 text-3xl font-bold">
+      {mix ? "Resultados de tu mezcla" : `Si te gustó ${seeds[0]?.name}…`}
+    </h1>
     <div className="my-5 flex flex-wrap items-center justify-between gap-3">
       <SeedChips seeds={seeds} />
       <div className="flex flex-wrap gap-4">
@@ -152,9 +180,26 @@ export function GameDiscovery({ mode }: { mode: DiscoveryMode }) {
   const ids = readDiscoveryIds(params.get("ids"), mode);
   const results = params.get("ver") === "resultados" || (mode === "similar" && ids?.length === 1);
   const valid = ids !== null && (!results || ids.length >= (mode === "mix" ? 2 : 1));
+  const canShowPopular = ids !== null && !results && ids.length < (mode === "mix" ? 3 : 1);
+  const [popularGames, setPopularGames] = useState<Game[]>();
+  const popularPosition = useRef<RelatedRowPosition>({ left: 0, focusIndex: null });
+  useEffect(() => {
+    if (!canShowPopular || popularGames !== undefined) return;
+    const controller = new AbortController();
+    fetchPopularDiscoveryGames(controller.signal)
+      .then(items => {
+        if (!controller.signal.aborted) setPopularGames(items.map(item => mapApiItemToGame(item)));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPopularGames([]);
+      });
+    return () => controller.abort();
+  }, [canShowPopular, popularGames]);
+
   return <>
     <Link to={RADAR_PATH} className={textLink}><ArrowLeft aria-hidden="true" className="size-4" /> Volver a Ludo Radar</Link>
-    {valid && ids ? <DiscoveryContent key={`${mode}/${ids.join(",")}/${results}`} mode={mode} ids={ids} results={results} /> :
+    {valid && ids ? <DiscoveryContent key={`${mode}/${ids.join(",")}/${results}`} mode={mode} ids={ids} results={results}
+      popularGames={popularGames} popularPosition={popularPosition} /> :
       <div role="alert"><p>La selección del enlace no es válida.</p><Link className={textLink} to={discoveryPath(mode)}>Elegir juegos</Link></div>}
   </>;
 }

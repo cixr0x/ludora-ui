@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useParams, useNavigate, useOutletContext } from "react-router";
-import { ArrowLeft, Users, Clock, ChevronLeft, ChevronRight, Youtube, ShoppingCart, ExternalLink, CircleAlert, X } from "lucide-react";
+import { ArrowLeft, Users, Clock, Youtube, ShoppingCart, ExternalLink, CircleAlert, X } from "lucide-react";
 import { ExpansionBadge } from "../components/ExpansionBadge";
 import { trackGoogleAnalyticsEvent } from "../components/GoogleAnalytics";
 import { ImageWithFallback } from "../components/figma/ImageWithFallback";
+import { RelatedRow } from "../components/RelatedRow";
 import { SiteHeader } from "../components/SiteHeader";
 import type { StoreEntry, Game, GameDetail as GameDetailData, GameTaxonomyEntry } from "../data/games";
 import { loadGameDetail, loadGameExpansions, loadRelatedGames } from "../data/catalog";
@@ -262,58 +263,6 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
     >
       {content}
     </a>
-  );
-}
-
-function RelatedRow({ games }: { games: Game[] }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const scroll = (dir: "left" | "right") => {
-    rowRef.current?.scrollBy({ left: dir === "left" ? -600 : 600, behavior: "smooth" });
-  };
-
-  return (
-    <div className="relative group/row">
-      <button
-        onClick={() => scroll("left")}
-        aria-label="Desplazar a la izquierda"
-        className="absolute left-0 top-0 bottom-0 z-10 w-10 flex items-center justify-center bg-gradient-to-r from-neutral-950 to-transparent opacity-0 group-hover/row:opacity-100 transition-opacity"
-      >
-        <ChevronLeft className="w-6 h-6 text-white drop-shadow-lg" />
-      </button>
-      <div
-        ref={rowRef}
-        className="flex gap-3 overflow-x-auto"
-        style={{ scrollbarWidth: "none" }}
-      >
-        {games.map((game) => (
-          <Link
-            key={game.id}
-            to={productPath(game.id, game.name)}
-            className="flex-none group/card"
-            style={{ width: 120 }}
-          >
-            <div className="relative rounded-md overflow-hidden mb-1.5" style={{ width: 120, height: 120 }}>
-              <ImageWithFallback
-                src={game.image}
-                alt={game.name}
-                className="w-full h-full object-contain"
-              />
-              <div className="absolute inset-0 bg-black/0 group-hover/card:bg-black/20 transition-colors duration-300" />
-            </div>
-            <p className="text-neutral-400 text-xs text-center group-hover/card:text-white transition-colors truncate px-1 leading-snug">
-              {game.name}
-            </p>
-          </Link>
-        ))}
-      </div>
-      <button
-        onClick={() => scroll("right")}
-        aria-label="Desplazar a la derecha"
-        className="absolute right-0 top-0 bottom-0 z-10 w-10 flex items-center justify-center bg-gradient-to-l from-neutral-950 to-transparent opacity-0 group-hover/row:opacity-100 transition-opacity"
-      >
-        <ChevronRight className="w-6 h-6 text-white drop-shadow-lg" />
-      </button>
-    </div>
   );
 }
 

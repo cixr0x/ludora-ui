@@ -5,6 +5,75 @@ import { startFixtureServer } from "./fixture-server.mjs";
 
 const origin = "http://127.0.0.1:5175";
 
+test("popular game cards share seed selection and only load in the pickers", { timeout: 40000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const games = ["Wingspan", "Dixit", "Patchwork", "Azul", "Cascadia", "Hanabi"].map((name, index) => ({
+      id: index + 1, canonical_name: name,
+    }));
+    let popularGames = games;
+    let popularRequests = 0;
+    await page.route("**/api/items/discovery/popular", route => {
+      popularRequests += 1;
+      return route.fulfill({ json: { data: popularGames } });
+    });
+    await page.route("**/api/items/discovery?**", route => {
+      const ids = new URL(route.request().url()).searchParams.get("ids").split(",").map(Number);
+      return route.fulfill({ json: { data: { seeds: ids.map(id => games.find(game => game.id === id)), results: [] } } });
+    });
+    const popularity = page.getByRole("heading", { name: "Juegos populares", exact: true }).locator("..");
+    const pick = name => popularity.getByRole("button", { name: `Elegir ${name}`, exact: true });
+
+    await page.goto(origin + "/search?tab=radar&tool=mezcla");
+    await expect(page.getByLabel("Buscar un juego por nombre")).toBeVisible();
+    await expect(pick("Azul")).toBeVisible({ timeout: 5000 });
+    const position = await pick("Azul").evaluate(element => {
+      element.scrollIntoView({ block: "nearest", inline: "center" });
+      const offset = element.parentElement.scrollLeft;
+      element.click();
+      return offset;
+    });
+    assert.ok(position > 0);
+    await expect(page.getByRole("button", { name: "Quitar Azul" })).toBeVisible();
+    const chosen = popularity.getByRole("button", { name: "Ya elegiste Azul", exact: true });
+    await expect(chosen).toBeDisabled();
+    await expect.poll(() => chosen.evaluate(element => element.parentElement.scrollLeft)).toBe(position);
+    await page.keyboard.press("Tab");
+    await pick("Cascadia").focus();
+    await page.keyboard.press("Enter");
+    await expect(pick("Hanabi")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Quitar Hanabi" })).toBeVisible();
+    await expect(popularity).toHaveCount(0);
+    const findMix = page.getByRole("button", { name: "Encontrar la mezcla" });
+    await expect(findMix).toBeFocused();
+    await findMix.click();
+    await expect(page.getByRole("heading", { name: "Resultados de tu mezcla" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Resultados de tu mezcla" })).toBeVisible();
+    assert.equal(popularRequests, 1);
+
+    await page.goto(origin + "/search?tab=radar&tool=similares");
+    await page.keyboard.press("Tab");
+    await pick("Wingspan").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Si te gustó Wingspan…", exact: true })).toBeFocused();
+    await expect(popularity).toHaveCount(0);
+    assert.equal(popularRequests, 2);
+
+    popularGames = [games[0]];
+    await page.goto(origin + "/search?tab=radar&tool=mezcla");
+    await page.keyboard.press("Tab");
+    await pick("Wingspan").focus();
+    await page.keyboard.press("Enter");
+    await expect(popularity.getByRole("button", { name: "Ya elegiste Wingspan", exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Buscar un juego por nombre")).toBeFocused();
+    assert.equal(popularRequests, 3);
+  } finally { await browser.close(); await server.close(); }
+});
+
 test("Brújula recommends against the four chosen answers and edits the same answers after reload", { timeout: 40000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });

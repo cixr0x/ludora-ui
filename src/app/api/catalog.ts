@@ -252,6 +252,10 @@ export type DiscoveryMode = "similar" | "mix";
 export type GuideAnswers = { players: string; minutes: string; complexity: string; style: string };
 export type GuideGame = ApiRelatedItem & Pick<ApiItem, "min_players" | "max_players" | "max_minutes" | "complexity">;
 
+export function fetchPopularDiscoveryGames(signal: AbortSignal) {
+  return fetchData<ApiRelatedItem[]>("/api/items/discovery/popular", signal);
+}
+
 export function fetchGuide(answers: GuideAnswers, signal: AbortSignal) {
   return fetchData<GuideGame[]>(`/api/items/discovery/guide?${new URLSearchParams(answers)}`, signal);
 }

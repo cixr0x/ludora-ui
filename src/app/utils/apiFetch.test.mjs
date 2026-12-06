@@ -7,6 +7,7 @@ for (const [endpoint, query] of [
   ['/api/items/semantic-search', 'q=secret'],
   ['/api/items/discovery', 'mode=mix&ids=21,42'],
   ['/api/items/discovery/guide', 'players=4&minutes=45'],
+  ['/api/items/discovery/popular', 'limit=10'],
 ]) {
   test(`reports failures for ${endpoint} without sending the query or changing the response`, async () => {
     const requestId = 'a123456789abcdef0123456789abcdef';
