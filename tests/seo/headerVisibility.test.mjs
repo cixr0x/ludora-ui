@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { startFixtureServer } from "./fixture-server.mjs";
 
 const sentence = "Descubre juegos de mesa, compara precios y encuentra ofertas disponibles en tiendas de México.";
@@ -99,5 +99,84 @@ test("a homepage reached from another document ignores aggregate counts in the f
     await page.getByText("No pudimos cargar el catálogo.", { exact: true }).waitFor();
     assert.equal(await page.locator("main").getByText(comparisonCopy).count(), 0);
     assert.equal(await page.locator("#ludo-radar-prerender-data").count(), 0);
+  } finally { await browser.close(); await server.close(); }
+});
+
+test("header name suggestions scroll and open products without a partial result count", { timeout: 45000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 }, hasTouch: true });
+    const home = "http://127.0.0.1:5175/";
+    const image = "/discovery-tools/palabras.webp";
+    const games = Array.from({ length: 16 }, (_, index) => ({
+      id: index + 1, canonical_name: `Juego ${String(index + 1).padStart(2, "0")}`, image_url: image,
+    }));
+    const requests = [];
+    await page.route("**/api/items/search-results?**", route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get("limit") !== "8") return route.fallback();
+      const offset = Number(params.get("offset") ?? 0), query = params.get("q");
+      requests.push([query, offset]);
+      if (query === "dixit") return route.fulfill({ json: { data: [{ id: 851, canonical_name: "Dixit", image_url: image }] } });
+      const rows = offset === 0 ? games.slice(0, 8) : offset === 8 ? games.slice(7, 15) : games.slice(offset - 1);
+      return route.fulfill({ json: { data: rows } });
+    });
+
+    const input = page.getByPlaceholder("Buscar juegos...");
+    const suggestions = page.getByRole("region", { name: "Sugerencias de juegos", exact: true });
+    const scrollToEnd = () => suggestions.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await page.goto(home);
+    await input.fill("j");
+    await expect(suggestions).toHaveCount(0);
+    await input.fill(" juego ");
+    await expect(suggestions.getByRole("link")).toHaveCount(8);
+    await expect(page.getByRole("banner").getByText(/^\d+ resultados?$/i)).toHaveCount(0);
+    const first = suggestions.getByRole("link", { name: "Juego 01", exact: true });
+    await expect(first.getByRole("img", { name: "Juego 01" })).toHaveAttribute("src", image);
+    const bounds = await suggestions.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 800);
+    assert.equal(bounds.height, 256);
+    assert.ok(await suggestions.evaluate(node => node.scrollHeight > node.clientHeight));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+    await page.setViewportSize({ width: 320, height: 300 });
+    const shortPopup = await suggestions.locator("..").boundingBox();
+    assert.ok(shortPopup && shortPopup.y + shortPopup.height <= 300 && shortPopup.height < bounds.height);
+    assert.ok(await suggestions.evaluate(node => node.scrollHeight > node.clientHeight));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await scrollToEnd();
+    await expect(suggestions.getByRole("link", { name: "Juego 15", exact: true })).toHaveCount(1);
+    await expect(suggestions.getByRole("link", { name: "Juego 08", exact: true })).toHaveCount(1);
+    await scrollToEnd();
+    const last = suggestions.getByRole("link", { name: "Juego 16", exact: true });
+    await expect(last).toBeVisible();
+    await expect(suggestions.getByRole("link")).toHaveCount(16);
+    assert.deepEqual(requests, [["juego", 0], ["juego", 8], ["juego", 16]]);
+    await last.press("Enter");
+    await expect(page).toHaveURL(`${home}game/16/juego-16`);
+    await expect(input).toHaveValue("");
+
+    const dixit = suggestions.getByRole("link", { name: "Dixit", exact: true });
+    await input.fill("dixit");
+    await expect(dixit).toBeVisible();
+    assert.equal(await suggestions.evaluate(node => node.scrollTop), 0);
+    await input.press("Escape");
+    await expect(input).toHaveValue("");
+    await expect(suggestions).toHaveCount(0);
+    await input.fill("dixit");
+    await expect(dixit).toBeVisible();
+    await page.getByRole("button", { name: "Limpiar busqueda", exact: true }).press("Enter");
+    await expect(input).toHaveValue("");
+    await expect(suggestions).toHaveCount(0);
+    await input.fill("dixit");
+    await dixit.tap();
+    await expect(page).toHaveURL(`${home}game/851/dixit`);
+    await expect(input).toHaveValue("");
+
+    await page.goto(home);
+    await input.fill("dixit");
+    await expect(dixit).toBeVisible();
+    await input.press("Enter");
+    await expect(page).toHaveURL(`${home}search?q=dixit`);
   } finally { await browser.close(); await server.close(); }
 });

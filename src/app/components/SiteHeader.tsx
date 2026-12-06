@@ -2,14 +2,14 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useStat
 import { ChevronLeft, ChevronRight, Compass, Search, X } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
-import { loadCatalogFilterOptions, loadCatalogSearchResults } from "../data/catalog";
-import type { Game } from "../data/games";
+import { loadCatalogFilterOptions } from "../data/catalog";
 import { t } from "../data/translations";
 import { buildExploreSearchPath } from "../utils/catalogSearch.js";
 import { categoryPath } from "../utils/catalogSeo.js";
-import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
+import { homeSearchQuery } from "../utils/homeSearch.js";
 import { clearLudoscopioSessionCache } from "../utils/ludoscopioSessionCache.js";
 import { productPath } from "../utils/productRoutes.js";
+import { useNameSearchResults } from "../utils/useNameSearchResults";
 
 interface CategoryStripItem {
   key: string;
@@ -21,12 +21,70 @@ interface SiteHeaderProps {
   contextBar?: ReactNode;
 }
 
+function HeaderNameMatches({ query, searchValue, onSelect }: {
+  query: string;
+  searchValue: string;
+  onSelect: () => void;
+}) {
+  const { games, status, listRef, endRef, retry } = useNameSearchResults(query);
+
+  return (
+    <div className="absolute left-0 top-full z-50 mt-2 flex max-h-[calc(100dvh-10rem)] w-full min-w-[min(18rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-neutral-700 bg-neutral-900 shadow-2xl md:left-auto md:right-0 md:max-h-[calc(100dvh-5rem)]">
+      {!!games?.length && (
+        <div
+          ref={listRef}
+          role="region"
+          aria-label="Sugerencias de juegos"
+          tabIndex={0}
+          className="max-h-64 min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fuchsia-300"
+        >
+          {games.map((game) => (
+            <Link
+              key={game.id}
+              to={productPath(game.id, game.name)}
+              onClick={onSelect}
+              aria-label={game.name}
+              className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-neutral-800 transition-colors text-left focus-visible:bg-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fuchsia-300"
+            >
+              <div className="flex-none w-9 h-9 rounded-[4px] overflow-hidden flex items-center justify-center">
+                <ImageWithFallback
+                  src={game.image}
+                  alt={game.name}
+                  className="h-full w-auto max-w-full max-h-full rounded-[4px] object-contain"
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-white text-sm truncate">{game.name}</p>
+                {game.altTitle && <p className="text-neutral-500 text-xs truncate">{game.altTitle}</p>}
+              </div>
+            </Link>
+          ))}
+          <div ref={endRef} aria-hidden="true" className="h-px" />
+        </div>
+      )}
+      {status === "loading" && (
+        <p role="status" className={`shrink-0 px-4 text-center text-sm text-neutral-500 ${games ? "py-2" : "py-6"}`}>
+          {games ? "Buscando más juegos..." : "Buscando..."}
+        </p>
+      )}
+      {status === "ready" && games?.length === 0 && (
+        <p className="px-4 py-6 text-center text-neutral-500 text-sm">No se encontraron juegos para "{searchValue}"</p>
+      )}
+      {status === "error" && (
+        <div role="alert" className="shrink-0 px-4 py-3 text-center text-sm text-neutral-300">
+          {games ? "No se pudieron cargar más juegos." : "No se pudo buscar el juego."}{" "}
+          <button type="button" onClick={() => void retry()} className="text-fuchsia-300 hover:underline">Reintentar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SiteHeader({ contextBar }: SiteHeaderProps) {
   const [searchValue, setSearchValue] = useState("");
-  const [searchResults, setSearchResults] = useState<Game[]>([]);
-  const [isSearchLoading, setIsSearchLoading] = useState(false);
   const [categoryStripItems, setCategoryStripItems] = useState<CategoryStripItem[]>([]);
   const genreScrollRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const activeSearchQuery = homeSearchQuery(searchValue);
   const shouldLoadCategoryStrip = contextBar === undefined;
@@ -38,11 +96,6 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
   const handleWordmarkClick = () => {
     clearSearch();
     clearLudoscopioSessionCache();
-  };
-
-  const handleResultClick = (id: number, name: string) => {
-    clearSearch();
-    navigate(productPath(id, name));
   };
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -88,35 +141,6 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
       isActive = false;
     };
   }, [shouldLoadCategoryStrip]);
-
-  useEffect(() => {
-    if (!activeSearchQuery) {
-      setSearchResults([]);
-      setIsSearchLoading(false);
-      return undefined;
-    }
-
-    let isActive = true;
-    setIsSearchLoading(true);
-
-    const timeoutId = window.setTimeout(() => {
-      loadCatalogSearchResults({ query: activeSearchQuery, limit: HOME_SEARCH_LIMIT })
-        .then((results) => {
-          if (isActive) setSearchResults(results);
-        })
-        .catch(() => {
-          if (isActive) setSearchResults([]);
-        })
-        .finally(() => {
-          if (isActive) setIsSearchLoading(false);
-        });
-    }, HOME_SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      isActive = false;
-      window.clearTimeout(timeoutId);
-    };
-  }, [activeSearchQuery]);
 
   const scrollGenre = (dir: "left" | "right") => {
     const el = genreScrollRef.current;
@@ -165,6 +189,7 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
             >
               <Search className="w-4 h-4 flex-none text-neutral-400" />
               <input
+                ref={searchInputRef}
                 type="text"
                 placeholder="Buscar juegos..."
                 value={searchValue}
@@ -175,9 +200,10 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
                 <button
                   type="button"
                   aria-label="Limpiar busqueda"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
                     clearSearch();
+                    searchInputRef.current?.focus();
                   }}
                   className="flex-none text-neutral-500 hover:text-neutral-300 transition-colors"
                 >
@@ -187,46 +213,7 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
             </form>
 
             {activeSearchQuery && (
-              <div className="absolute right-0 top-full mt-2 w-full min-w-72 bg-neutral-900 border border-neutral-700 rounded-xl shadow-2xl overflow-hidden z-50">
-                {isSearchLoading ? (
-                  <div className="px-4 py-6 text-center text-neutral-500 text-sm">
-                    Buscando...
-                  </div>
-                ) : searchResults.length === 0 ? (
-                  <div className="px-4 py-6 text-center text-neutral-500 text-sm">
-                    No se encontraron juegos para "{searchValue}"
-                  </div>
-                ) : (
-                  <>
-                    <div className="px-3 py-2 border-b border-neutral-800">
-                      <p className="text-neutral-500 text-xs uppercase tracking-wider">
-                        {searchResults.length} resultado{searchResults.length !== 1 ? "s" : ""}
-                      </p>
-                    </div>
-                    {searchResults.map((game) => (
-                      <button
-                        key={game.id}
-                        onMouseDown={() => handleResultClick(game.id, game.name)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-neutral-800 transition-colors text-left"
-                      >
-                        <div className="flex-none w-9 h-9 rounded-[4px] overflow-hidden flex items-center justify-center">
-                          <ImageWithFallback
-                            src={game.image}
-                            alt={game.name}
-                            className="h-full w-auto max-w-full max-h-full rounded-[4px] object-contain"
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-sm truncate">{game.name}</p>
-                          {game.altTitle && (
-                            <p className="text-neutral-500 text-xs truncate">{game.altTitle}</p>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </>
-                )}
-              </div>
+              <HeaderNameMatches key={activeSearchQuery} query={activeSearchQuery} searchValue={searchValue} onSelect={clearSearch} />
             )}
           </div>
           <Link

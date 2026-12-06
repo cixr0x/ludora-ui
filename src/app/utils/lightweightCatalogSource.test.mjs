@@ -67,7 +67,9 @@ test("search page uses minimal search results for grid results and lightweight f
 
 test("site header autocomplete uses minimal search results", () => {
   const headerSource = source("../components/SiteHeader.tsx");
+  const nameSearchSource = source("../utils/useNameSearchResults.ts");
 
-  assert.match(headerSource, /loadCatalogSearchResults/);
+  assert.match(headerSource, /useNameSearchResults/);
+  assert.match(nameSearchSource, /fetchSearchResults\(\{ query, limit: HOME_SEARCH_LIMIT, offset \}/);
   assert.doesNotMatch(headerSource, /loadCatalogGameSummaries\(\{\s*query:\s*activeSearchQuery/);
 });

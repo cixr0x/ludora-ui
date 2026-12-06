@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { ArrowLeft, Plus, Search, Shuffle, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { fetchDiscovery, fetchItem, fetchPopularDiscoveryGames, fetchSearchResults, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
+import { fetchDiscovery, fetchItem, fetchPopularDiscoveryGames, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
 import { mapApiItemToGame, mapApiItemToSearchResult, type CatalogSearchResult } from "../data/catalog";
 import type { Game } from "../data/games";
-import { appendUniqueCatalogResults, hasMoreCatalogResults } from "../utils/catalogSearch.js";
 import { discoveryPath, RADAR_PATH, readDiscoveryIds } from "../utils/discoveryRoutes";
-import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
+import { homeSearchQuery } from "../utils/homeSearch.js";
+import { useNameSearchResults } from "../utils/useNameSearchResults";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 import { RelatedRow, type RelatedRowPosition } from "./RelatedRow";
 import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
@@ -24,59 +24,7 @@ function GameNameMatches({ query, chosen, onChoose }: {
   chosen: Game[];
   onChoose: (game: Game) => void;
 }) {
-  const [games, setGames] = useState<Game[]>();
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const nextOffset = useRef<number | null>(0);
-  const request = useRef<AbortController | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  const loadPage = useCallback(async () => {
-    const offset = nextOffset.current;
-    if (offset === null || request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setStatus("loading");
-    try {
-      const items = await fetchSearchResults({ query, limit: HOME_SEARCH_LIMIT, offset }, controller.signal);
-      if (controller.signal.aborted) return;
-      const page = items.map(item => mapApiItemToGame(item));
-      nextOffset.current = hasMoreCatalogResults(items.length, HOME_SEARCH_LIMIT) ? offset + items.length : null;
-      setGames(current => appendUniqueCatalogResults(current, page));
-      setStatus("ready");
-    } catch {
-      if (!controller.signal.aborted) setStatus("error");
-    } finally {
-      if (request.current === controller) request.current = null;
-    }
-  }, [query]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadPage(), HOME_SEARCH_DEBOUNCE_MS);
-    return () => {
-      window.clearTimeout(timer);
-      request.current?.abort();
-      request.current = null;
-    };
-  }, [loadPage]);
-
-  useEffect(() => {
-    const root = listRef.current;
-    const end = endRef.current;
-    if (status !== "ready" || nextOffset.current === null || !root || !end || typeof IntersectionObserver === "undefined") return;
-    let active = true;
-    const observer = new IntersectionObserver(entries => {
-      if (!active || !entries.some(entry => entry.isIntersecting)) return;
-      active = false;
-      observer.disconnect();
-      void loadPage();
-    }, { root, rootMargin: "0px 0px 48px" });
-    observer.observe(end);
-    return () => {
-      active = false;
-      observer.disconnect();
-    };
-  }, [games, loadPage, status]);
+  const { games, status, listRef, endRef, retry } = useNameSearchResults(query);
 
   return <div className="mt-2" aria-live="polite">
     {games && (games.length ? <div ref={listRef} role="region" aria-label="Coincidencias por nombre" tabIndex={0}
@@ -95,7 +43,7 @@ function GameNameMatches({ query, chosen, onChoose }: {
     {status === "loading" && <p className="text-sm text-neutral-400">{games ? "Buscando más juegos…" : "Buscando juegos…"}</p>}
     {status === "error" && <div role="alert" className="text-sm text-neutral-300">
       {games ? "No se pudieron cargar más juegos." : "No se pudo buscar el juego."}{" "}
-      <button type="button" onClick={() => void loadPage()} className={textLink}>Reintentar</button>
+      <button type="button" onClick={() => void retry()} className={textLink}>Reintentar</button>
     </div>}
   </div>;
 }
