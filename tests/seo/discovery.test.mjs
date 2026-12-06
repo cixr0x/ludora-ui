@@ -28,15 +28,18 @@ test("discovery name matches page inside the picker and restore popular games wh
   let releaseStale;
   const stalePage = new Promise(resolve => { releaseStale = resolve; });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    const game = (id, name = `Juego ${id}`) => ({ id, canonical_name: name });
+    const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+    const longName = "Un juego cooperativo con un título muy largo que puedes leer entero al buscarlo por nombre";
+    const game = (id, name = id === 5 ? longName : `Juego ${id}`) => ({
+      id, canonical_name: name, image_url: id % 2 === 0 ? "/discovery-tools/palabras.webp" : "",
+    });
     const nameRequests = [];
     await page.route("**/api/items/discovery/popular", route => route.fulfill({ json: { data: [game(50, "Azul")] } }));
     await page.route("**/api/client-errors", route => route.fulfill({ status: 204 }));
     await page.route("**/api/items/search-results?**", async route => {
       const params = new URL(route.request().url()).searchParams;
       const query = params.get("q"), offset = Number(params.get("offset") ?? 0);
-      assert.equal(params.get("limit"), "8");
+      assert.equal(params.get("limit"), "12");
       nameRequests.push([query, offset]);
       const reply = data => route.fulfill({ json: { data } });
       if (query === "viejo") {
@@ -44,29 +47,45 @@ test("discovery name matches page inside the picker and restore popular games wh
         return reply([game(30, "Resultado anterior")]).catch(() => {});
       }
       if (query === "nuevo") return reply([game(40, "Resultado nuevo")]);
-      if (offset === 0) return reply(Array.from({ length: 8 }, (_, index) => game(index + 1)));
-      if (offset === 8) {
-        if (nameRequests.filter(([q, start]) => q === "juego" && start === 8).length === 1) {
+      if (offset === 0) return reply(Array.from({ length: 12 }, (_, index) => game(index + 1)));
+      if (offset === 12) {
+        if (nameRequests.filter(([q, start]) => q === "juego" && start === 12).length === 1) {
           await failingPage;
           return route.fulfill({ status: 503 });
         }
-        return reply(Array.from({ length: 8 }, (_, index) => game(index + 8)));
+        return reply(Array.from({ length: 12 }, (_, index) => game(index + 12)));
       }
-      return reply(offset === 16 ? [game(15), game(16)] : []);
+      return reply(offset === 24 ? [game(23), game(24)] : []);
     });
 
     const popular = page.getByRole("heading", { name: "Juegos populares", exact: true });
     const input = page.getByLabel("Buscar un juego por nombre");
     const list = page.getByRole("region", { name: "Coincidencias por nombre" });
     const scrollToEnd = () => list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const visibleRows = () => list.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      return [...node.querySelectorAll(":scope > button")].filter(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+      }).length;
+    });
     await page.goto(origin + "/search?tab=radar&tool=mezcla");
     await expect(popular).toBeVisible();
     await input.fill("j");
     await expect(popular).toBeVisible();
     await input.fill("juego");
     await expect(popular).toHaveCount(0);
-    await expect(list.getByRole("button", { name: "Elegir Juego 8", exact: true })).toBeVisible();
+    await expect(list.getByRole("button")).toHaveCount(12);
+    await expect.poll(visibleRows).toBe(10);
+    const shortNameRow = await list.getByRole("button", { name: "Elegir Juego 1", exact: true }).boundingBox();
+    const longNameRow = await list.getByRole("button", { name: `Elegir ${longName}`, exact: true }).boundingBox();
+    assert.ok(shortNameRow && longNameRow && longNameRow.height > shortNameRow.height);
+    await page.setViewportSize({ width: 320, height: 360 });
+    await expect.poll(visibleRows).toBeLessThan(10);
     assert.ok(await list.evaluate(node => node.scrollHeight > node.clientHeight));
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await expect.poll(visibleRows).toBe(10);
+    assert.deepEqual(nameRequests, [["juego", 0]]);
     await scrollToEnd();
     await expect.poll(() => nameRequests.length).toBe(2);
     await list.evaluate(async node => {
@@ -78,11 +97,11 @@ test("discovery name matches page inside the picker and restore popular games wh
     releaseFailure();
     await expect(list.getByRole("button", { name: "Elegir Juego 1", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Reintentar", exact: true }).click();
-    await expect(list.getByRole("button", { name: "Elegir Juego 15", exact: true })).toBeVisible();
-    await expect(list.getByRole("button", { name: "Elegir Juego 8", exact: true })).toHaveCount(1);
+    await expect(list.getByRole("button", { name: "Elegir Juego 23", exact: true })).toBeVisible();
+    await expect(list.getByRole("button", { name: "Elegir Juego 12", exact: true })).toHaveCount(1);
     await scrollToEnd();
-    await expect(list.getByRole("button", { name: "Elegir Juego 16", exact: true })).toBeVisible();
-    await expect(list.getByRole("button")).toHaveCount(16);
+    await expect(list.getByRole("button", { name: "Elegir Juego 24", exact: true })).toBeVisible();
+    await expect(list.getByRole("button")).toHaveCount(24);
     await scrollToEnd();
 
     await input.fill("viejo");
@@ -92,8 +111,8 @@ test("discovery name matches page inside the picker and restore popular games wh
     await expect(newest).toBeVisible();
     releaseStale();
     await expect(list.getByRole("button")).toHaveText(["Resultado nuevo"]);
-    assert.equal(await list.evaluate(node => node.scrollTop), 0);
-    assert.deepEqual(nameRequests, [["juego", 0], ["juego", 8], ["juego", 8], ["juego", 16], ["viejo", 0], ["nuevo", 0]]);
+    assert.ok(await list.evaluate(node => node.scrollTop === 0 && node.scrollHeight === node.clientHeight));
+    assert.deepEqual(nameRequests, [["juego", 0], ["juego", 12], ["juego", 12], ["juego", 24], ["viejo", 0], ["nuevo", 0]]);
 
     await input.fill("");
     await expect(popular).toBeVisible();

@@ -36,7 +36,7 @@ function HeaderNameMatches({ query, searchValue, onSelect }: {
           role="region"
           aria-label="Sugerencias de juegos"
           tabIndex={0}
-          className="max-h-64 min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fuchsia-300"
+          className="max-h-[var(--name-search-list-height,100dvh)] min-h-0 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fuchsia-300"
         >
           {games.map((game) => (
             <Link

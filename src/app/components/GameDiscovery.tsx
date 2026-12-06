@@ -28,13 +28,13 @@ function GameNameMatches({ query, chosen, onChoose }: {
 
   return <div className="mt-2" aria-live="polite">
     {games && (games.length ? <div ref={listRef} role="region" aria-label="Coincidencias por nombre" tabIndex={0}
-      className="max-h-64 overflow-y-auto focus-visible:outline-2 focus-visible:outline-fuchsia-400">
+      className="max-h-[min(var(--name-search-list-height,100dvh),max(8rem,calc(100dvh-12rem)))] overflow-y-auto focus-visible:outline-2 focus-visible:outline-fuchsia-400">
       {games.map(game => {
         const included = chosen.some(seed => seed.id === game.id);
         return <button type="button" key={game.id} disabled={included} aria-label={`${included ? "Ya elegiste" : "Elegir"} ${game.name}`}
           onClick={() => onChoose(game)}
           className="flex min-h-11 w-full items-center gap-3 border-b border-neutral-800 py-2 text-left hover:bg-neutral-900 disabled:opacity-50">
-          <Cover game={game} /><span className="min-w-0 flex-1">{game.name}{game.isExpansion && <small className="ml-2 text-neutral-400">Expansión</small>}</span>
+          <Cover game={game} /><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{game.name}{game.isExpansion && <small className="ml-2 text-neutral-400">Expansión</small>}</span>
           {included ? <small>Elegido</small> : <Plus aria-hidden="true" className="size-4 text-fuchsia-300" />}
         </button>;
       })}

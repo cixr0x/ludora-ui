@@ -1,4 +1,4 @@
-export const HOME_SEARCH_LIMIT = 8;
+export const HOME_SEARCH_LIMIT = 12;
 export const HOME_SEARCH_DEBOUNCE_MS = 200;
 
 export function homeSearchQuery(value) {

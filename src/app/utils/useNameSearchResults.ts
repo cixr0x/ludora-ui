@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetchSearchResults } from "../api/catalog";
 import { mapApiItemToGame } from "../data/catalog";
 import type { Game } from "../data/games";
 import { appendUniqueCatalogResults, hasMoreCatalogResults } from "./catalogSearch.js";
 import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT } from "./homeSearch.js";
+
+const VISIBLE_NAME_SEARCH_ROWS = 10;
 
 // Mount this hook in a list component keyed by its trimmed query.
 export function useNameSearchResults(query: string) {
@@ -13,6 +15,7 @@ export function useNameSearchResults(query: string) {
   const request = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const needsRowLimit = (games?.length ?? 0) > VISIBLE_NAME_SEARCH_ROWS;
 
   const loadPage = useCallback(async () => {
     const offset = nextOffset.current;
@@ -42,6 +45,23 @@ export function useNameSearchResults(query: string) {
       request.current = null;
     };
   }, [loadPage]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const firstRow = list?.children[0];
+    const lastRow = list?.children[VISIBLE_NAME_SEARCH_ROWS - 1];
+    if (!needsRowLimit || !list || !firstRow || !lastRow) return;
+    const measureRows = () => {
+      const height = lastRow.getBoundingClientRect().bottom - firstRow.getBoundingClientRect().top;
+      list.style.setProperty("--name-search-list-height", `${height}px`);
+    };
+    list.style.scrollbarGutter = "stable";
+    measureRows();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measureRows);
+    for (let index = 0; index < VISIBLE_NAME_SEARCH_ROWS; index++) observer.observe(list.children[index]);
+    return () => observer.disconnect();
+  }, [needsRowLimit]);
 
   useEffect(() => {
     const root = listRef.current;

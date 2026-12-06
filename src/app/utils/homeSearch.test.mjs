@@ -8,6 +8,6 @@ test("homeSearchQuery trims input and requires at least two characters", () => {
   assert.equal(homeSearchQuery("  call zombie  "), "call zombie");
 });
 
-test("HOME_SEARCH_LIMIT keeps landing search suggestions compact", () => {
-  assert.equal(HOME_SEARCH_LIMIT, 8);
+test("HOME_SEARCH_LIMIT leaves two additional results after ten visible suggestions", () => {
+  assert.equal(HOME_SEARCH_LIMIT, 12);
 });

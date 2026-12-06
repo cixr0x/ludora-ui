@@ -106,60 +106,76 @@ test("header name suggestions scroll and open products without a partial result 
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 320, height: 800 }, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, hasTouch: true });
     const home = "http://127.0.0.1:5175/";
     const image = "/discovery-tools/palabras.webp";
-    const games = Array.from({ length: 16 }, (_, index) => ({
-      id: index + 1, canonical_name: `Juego ${String(index + 1).padStart(2, "0")}`, image_url: image,
+    const longName = "Un juego con un título muy largo que sigue disponible para consultarlo en la lista";
+    const games = Array.from({ length: 24 }, (_, index) => ({
+      id: index + 1, canonical_name: index === 4 ? longName : `Juego ${String(index + 1).padStart(2, "0")}`,
+      image_url: index % 2 === 0 ? image : "",
     }));
     const requests = [];
     await page.route("**/api/items/search-results?**", route => {
       const params = new URL(route.request().url()).searchParams;
-      if (params.get("limit") !== "8") return route.fallback();
+      if (params.get("limit") !== "12") return route.fallback();
       const offset = Number(params.get("offset") ?? 0), query = params.get("q");
       requests.push([query, offset]);
       if (query === "dixit") return route.fulfill({ json: { data: [{ id: 851, canonical_name: "Dixit", image_url: image }] } });
-      const rows = offset === 0 ? games.slice(0, 8) : offset === 8 ? games.slice(7, 15) : games.slice(offset - 1);
+      const rows = offset === 0 ? games.slice(0, 12) : offset === 12 ? games.slice(11, 23) : games.slice(offset - 1);
       return route.fulfill({ json: { data: rows } });
     });
 
     const input = page.getByPlaceholder("Buscar juegos...");
     const suggestions = page.getByRole("region", { name: "Sugerencias de juegos", exact: true });
     const scrollToEnd = () => suggestions.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const visibleRows = () => suggestions.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      return [...node.querySelectorAll(":scope > a")].filter(row => {
+        const rect = row.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+      }).length;
+    });
     await page.goto(home);
     await input.fill("j");
     await expect(suggestions).toHaveCount(0);
     await input.fill(" juego ");
-    await expect(suggestions.getByRole("link")).toHaveCount(8);
+    await expect(suggestions.getByRole("link")).toHaveCount(12);
     await expect(page.getByRole("banner").getByText(/^\d+ resultados?$/i)).toHaveCount(0);
     const first = suggestions.getByRole("link", { name: "Juego 01", exact: true });
     await expect(first.getByRole("img", { name: "Juego 01" })).toHaveAttribute("src", image);
+    await expect(suggestions.getByRole("link", { name: longName, exact: true })).toHaveText(longName);
+    await expect.poll(visibleRows).toBe(10);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect.poll(visibleRows).toBe(10);
     const bounds = await suggestions.boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 800);
-    assert.equal(bounds.height, 256);
     assert.ok(await suggestions.evaluate(node => node.scrollHeight > node.clientHeight));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     await page.setViewportSize({ width: 320, height: 300 });
     const shortPopup = await suggestions.locator("..").boundingBox();
     assert.ok(shortPopup && shortPopup.y + shortPopup.height <= 300 && shortPopup.height < bounds.height);
     assert.ok(await suggestions.evaluate(node => node.scrollHeight > node.clientHeight));
+    await expect.poll(visibleRows).toBeLessThan(10);
     await page.setViewportSize({ width: 320, height: 800 });
+    await expect.poll(visibleRows).toBe(10);
+    assert.deepEqual(requests, [["juego", 0]]);
     await scrollToEnd();
-    await expect(suggestions.getByRole("link", { name: "Juego 15", exact: true })).toHaveCount(1);
-    await expect(suggestions.getByRole("link", { name: "Juego 08", exact: true })).toHaveCount(1);
+    await expect(suggestions.getByRole("link", { name: "Juego 23", exact: true })).toHaveCount(1);
+    await expect(suggestions.getByRole("link", { name: "Juego 12", exact: true })).toHaveCount(1);
     await scrollToEnd();
-    const last = suggestions.getByRole("link", { name: "Juego 16", exact: true });
+    const last = suggestions.getByRole("link", { name: "Juego 24", exact: true });
     await expect(last).toBeVisible();
-    await expect(suggestions.getByRole("link")).toHaveCount(16);
-    assert.deepEqual(requests, [["juego", 0], ["juego", 8], ["juego", 16]]);
+    await expect(suggestions.getByRole("link")).toHaveCount(24);
+    assert.deepEqual(requests, [["juego", 0], ["juego", 12], ["juego", 24]]);
     await last.press("Enter");
-    await expect(page).toHaveURL(`${home}game/16/juego-16`);
+    await expect(page).toHaveURL(`${home}game/24/juego-24`);
     await expect(input).toHaveValue("");
 
     const dixit = suggestions.getByRole("link", { name: "Dixit", exact: true });
     await input.fill("dixit");
     await expect(dixit).toBeVisible();
-    assert.equal(await suggestions.evaluate(node => node.scrollTop), 0);
+    assert.ok(await suggestions.evaluate(node => node.scrollTop === 0 && node.scrollHeight === node.clientHeight));
     await input.press("Escape");
     await expect(input).toHaveValue("");
     await expect(suggestions).toHaveCount(0);
