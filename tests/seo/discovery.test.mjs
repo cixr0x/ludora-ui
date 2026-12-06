@@ -6,9 +6,18 @@ import { startFixtureServer } from "./fixture-server.mjs";
 const origin = "http://127.0.0.1:5175";
 const cardStats = { min_players: 2, max_players: 5, min_minutes: 15, max_minutes: 25, complexity: 1.7 };
 
-async function expectSearchCardStats(card) {
-  await expect(card.locator("dt")).toHaveText(["Jugadores", "Duración", "Complejidad"]);
-  await expect(card.locator("dd")).toHaveText(["2-5", "15-25 mins", "2/5"]);
+async function expectSearchCardDetails(card, synopsis) {
+  const labels = ["Jugadores", "Duración", "Complejidad"];
+  const values = ["2-5", "15-25 mins", "2/5"];
+  if (synopsis) {
+    labels.push("Sinopsis");
+    values.push(synopsis);
+  }
+  const details = card.locator("dl");
+  await expect(details).toHaveCount(1);
+  await expect(details.locator("dt")).toHaveText(labels);
+  await expect(details.locator("dd")).toHaveText(values);
+  if (synopsis) await expect(details.locator("dd").last()).toBeVisible();
 }
 
 test("popular game cards share seed selection and only load in the pickers", { timeout: 40000 }, async () => {
@@ -85,11 +94,12 @@ test("Brújula recommends against the four chosen answers and edits the same ans
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const synopsis = "Armen juntos un espectáculo de fuegos artificiales.";
     await page.route("**/api/items/discovery/guide?**", route => {
       const q = Object.fromEntries(new URL(route.request().url()).searchParams);
       assert.deepEqual(q, { players: "4", minutes: "45", complexity: "light", style: "cooperative" });
       return route.fulfill({ json: { data: [{
-        id: 25, canonical_name: "Hanabi", short_description: "Armen juntos un espectáculo de fuegos artificiales.", ...cardStats,
+        id: 25, canonical_name: "Hanabi", short_description: synopsis, ...cardStats,
       }] } });
     });
     await page.goto(origin + "/search?tab=radar");
@@ -101,8 +111,7 @@ test("Brújula recommends against the four chosen answers and edits the same ans
     await page.getByRole("button", { name: "Encontrar juegos" }).click();
     const card = page.getByRole("link", { name: "Hanabi", exact: true });
     await expect(card).toHaveAttribute("href", "/game/25/hanabi");
-    await expectSearchCardStats(card);
-    await expect(card.getByText("Armen juntos un espectáculo de fuegos artificiales.", { exact: true })).toBeVisible();
+    await expectSearchCardDetails(card, synopsis);
     await expect(card.getByText("Admite 4 personas (2–5 jugadores) · Hasta 25 min · Complejidad 1.7/5 · Juego cooperativo")).toBeVisible();
     await page.goBack();
     await expect(page.getByLabel("¿Cuántas personas van a jugar?")).toHaveValue("4");
@@ -121,6 +130,7 @@ test("similar discovery carries its selected game into an editable, shareable mi
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage();
+    const synopsis = "Haz patrones mientras cuentas una historia.";
     const games = [
       { id: 1, canonical_name: "Juego 01" }, { id: 52, canonical_name: "Azul" }, { id: 53, canonical_name: "Agrícola" },
     ];
@@ -133,7 +143,7 @@ test("similar discovery carries its selected game into an editable, shareable mi
       const ids = new URL(route.request().url()).searchParams.get("ids").split(",").map(Number);
       return route.fulfill({ json: { data: { seeds: ids.map(id=>games.find(game=>game.id===id)), results: [{
         id: 852, canonical_name: "Related Game", canonical_name_es: "Juego relacionado",
-        short_description: "Haz patrones mientras cuentas una historia.", ...cardStats,
+        short_description: synopsis, ...cardStats,
         sources: ids.slice(0,2).map((seed_id,index) => ({
           seed_id, traits: [{ kind: "mechanic", name: index === 0 ? "Narración" : "Patrones" }],
         })),
@@ -145,9 +155,8 @@ test("similar discovery carries its selected game into an editable, shareable mi
     await page.getByRole("button", { name: "Elegir Juego 01" }).click();
     await expect(page.getByRole("heading", { name: /Si te gustó Juego 01/ })).toBeVisible();
     const card = page.getByRole("link", { name: "Juego relacionado", exact: true });
-    await expectSearchCardStats(card);
+    await expectSearchCardDetails(card, synopsis);
     await expect(card.getByText("Related Game", { exact: true })).toBeVisible();
-    await expect(card.getByText("Haz patrones mientras cuentas una historia.", { exact: true })).toBeVisible();
     await expect(card.getByText("De Juego 01 · Narración", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Mezclar con otro juego" }).click();
     await expect(page.getByRole("button", { name: "Quitar Juego 01" })).toBeVisible();
@@ -158,8 +167,7 @@ test("similar discovery carries its selected game into an editable, shareable mi
       await expect(page.getByRole("button", { name: "Quitar " + name })).toBeVisible();
     }
     await page.getByRole("button", { name: "Encontrar la mezcla" }).click();
-    await expectSearchCardStats(card);
-    await expect(card.getByText("Haz patrones mientras cuentas una historia.", { exact: true })).toBeVisible();
+    await expectSearchCardDetails(card, synopsis);
     await expect(card.getByText("Combina 2 de 3 juegos")).toBeVisible();
     await expect(card.getByText("De Juego 01 · Narración", { exact: true })).toBeVisible();
     await expect(card.getByText("De Azul · Patrones", { exact: true })).toBeVisible();
@@ -185,9 +193,10 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     const prompts = [];
     const synopsis = "Cuiden un bosque usando cartas.";
     const result = { id: 81, canonical_name: "Bosque para dos", short_description: synopsis, ...cardStats };
+    const resultWithoutSynopsis = { id: 82, canonical_name: "Isla para dos", short_description: null, ...cardStats };
     await page.route("**/api/items/ludoscopio", route => {
       prompts.push(route.request().postDataJSON().prompt);
-      return route.fulfill({ json: { data: [result], meta: { filters: {
+      return route.fulfill({ json: { data: [result, resultWithoutSynopsis], meta: { filters: {
         players: null, playtimes: [], durationMin: null, durationMax: null,
         complexityMin: null, complexityMax: null, categoryIds: [], mechanicIds: [],
         theme: null, exactTitle: null, query: null,
@@ -212,14 +221,14 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     await expect(main.getByText("Resultados para “Cooperativo para dos”")).toBeVisible();
     const card = main.getByRole("link", { name: "Bosque para dos", exact: true });
     await expect(card).toHaveAttribute("href", "/game/81/bosque-para-dos");
-    await expectSearchCardStats(card);
-    await expect(card.getByText(synopsis, { exact: true })).toBeVisible();
+    await expectSearchCardDetails(card, synopsis);
+    await expectSearchCardDetails(main.getByRole("link", { name: "Isla para dos", exact: true }));
     await page.goBack();
     await expect(page.getByLabel("Describe la experiencia")).toHaveValue("Cooperativo para dos");
     await page.goForward();
     await expect(contextSections.getByRole("link", { name: "Ludo Radar" })).toHaveAttribute("aria-current", "page");
     await page.reload();
-    await expect(card.getByText(synopsis, { exact: true })).toBeVisible();
+    await expectSearchCardDetails(card, synopsis);
     assert.deepEqual(prompts, ["Cooperativo para dos"]);
     await contextSections.getByRole("link", { name: "Búsqueda manual", exact: true }).click();
     await expect(contextSections.getByRole("link", { name: "Búsqueda manual", exact: true })).toHaveAttribute("aria-current", "page");

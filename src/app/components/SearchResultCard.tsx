@@ -52,8 +52,11 @@ export function SearchResultCard({ game, description, children, variant = "searc
           <dd className="text-neutral-200">{game.playTime}</dd>
           <dt>Complejidad</dt>
           <dd className="text-neutral-200">{game.complexity ? `${game.complexity}/5` : "Sin registrar"}</dd>
+          {description && <>
+            <dt>Sinopsis</dt>
+            <dd className="text-neutral-200">{description}</dd>
+          </>}
         </dl>
-        {description && <p className={`mt-2 ${secondaryTextSize} text-neutral-300`}>{description}</p>}
         {!isDiscovery && children}
       </div>
       {isDiscovery && children && <div className="col-span-full [overflow-wrap:anywhere]">{children}</div>}
