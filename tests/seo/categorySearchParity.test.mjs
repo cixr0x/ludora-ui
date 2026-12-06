@@ -7,6 +7,7 @@ import { startFixtureServer } from "./fixture-server.mjs";
 import { item } from "./fixtures.mjs";
 
 const origin = "http://127.0.0.1:5175", category = "/categoria/7/estrategia";
+const exploreSwitchLabel = "Secciones de Explorar";
 const rows = Array.from({ length: 125 }, (_, i) => ({ id: i + 1,
   canonical_name: `Game ${String(i + 1).padStart(3, "0")}`,
   canonical_name_es: `Juego ${String(i + 1).padStart(3, "0")}`, image_url: "", image_url_es: "",
@@ -28,8 +29,8 @@ async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, s
   return { requests, errors };
 }
 
-async function visibleUi(page) {
-  return page.evaluate(() => {
+async function visibleUi(page, excludeExploreSwitch = false) {
+  return page.evaluate(switchLabel => {
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent.trim() || null;
       if (!(node instanceof HTMLElement || node instanceof SVGElement) || ["SCRIPT", "STYLE"].includes(node.tagName)) return null;
@@ -42,8 +43,27 @@ async function visibleUi(page) {
         layout: [rect.x, rect.y, rect.width, rect.height],
         children: [...node.childNodes].map(visit).filter(value => value !== null) };
     }
-    return visit(document.querySelector("#root"));
-  });
+    const exploreSwitch = switchLabel ? document.querySelector(`nav[aria-label="${switchLabel}"]`) : null;
+    const previousStyle = exploreSwitch?.getAttribute("style");
+    // Keep the switch out of the layout while measuring the shared UI.
+    exploreSwitch?.style.setProperty("display", "none", "important");
+    try {
+      return visit(document.querySelector("#root"));
+    } finally {
+      if (exploreSwitch) {
+        if (previousStyle === null) exploreSwitch.removeAttribute("style");
+        else exploreSwitch.setAttribute("style", previousStyle);
+      }
+    }
+  }, excludeExploreSwitch ? exploreSwitchLabel : null);
+}
+
+async function categoryParitySnapshot(page) {
+  const isExplore = new URL(page.url()).pathname === "/search";
+  const exploreSwitch = page.getByRole("navigation", { name: exploreSwitchLabel, exact: true, includeHidden: true });
+  if (isExplore) await expect(exploreSwitch).toBeVisible();
+  else await expect(exploreSwitch).toHaveCount(0);
+  return visibleUi(page, isExplore);
 }
 
 const savedSession = { prompt: "sesión semántica guardada", results: [{
@@ -474,7 +494,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
           cards: await page.locator('[aria-label="Resultados de juegos"] > a').count() }));
         assert.equal(await page.getByText(`Resultados para “${savedSession.prompt}”`, { exact: true }).count(), 0);
         assert.equal(await page.locator('[aria-label="Resultados de juegos"] > a').count(), 60);
-        snapshots.push(await visibleUi(page));
+        snapshots.push(await categoryParitySnapshot(page));
         for (const count of [120, 125]) {
           await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
           await expect(page.locator('[aria-label="Resultados de juegos"] > a')).toHaveCount(count, { timeout: 3000 });
@@ -502,7 +522,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
       await search.route("**/api/items/**", async route => { await gate; await route.fulfill({ json: { data: [] } }); });
       await search.goto(origin + "/search?category_ids=7");
       await search.getByText("Cargando catálogo...", { exact: true }).waitFor();
-      const expected = await visibleUi(search);
+      const expected = await categoryParitySnapshot(search);
       const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height } });
       const page = await context.newPage();
       for (const [path, count, first] of [[category, 48, "/game/1/juego-01"], [`${category}/pagina/2`, 1, "/game/49/juego-49"]]) {
@@ -517,14 +537,14 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
         assert.ok(await page.locator('main [hidden] a[href^="/categoria/"]').count() > 0);
         assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), `https://www.ludoradar.mx${path}`);
         assert.equal(await page.locator('meta[name="robots"]').getAttribute("content"), "index, follow");
-        assert.deepEqual(await visibleUi(page), expected);
+        assert.deepEqual(await categoryParitySnapshot(page), expected);
       }
       await context.close();
       release(); await search.waitForLoadState("networkidle");
     } finally { release?.(); await browser.close(); await server.close(); }
   });
 
-  test(`${name}: category and Search have identical visible DOM after ordinary results load`, { timeout: 30000 }, async () => {
+  test(`${name}: category and Search share the same catalog layout after ordinary results load`, { timeout: 30000 }, async () => {
     const server = await startFixtureServer({ catalog: true }), browser = await chromium.launch({ channel: "chrome", headless: true });
     try {
       const page = await browser.newPage({ viewport: { width, height } });
@@ -538,13 +558,13 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
         assert.deepEqual(await firstCard.locator("p").allTextContents(), ["Juego 001", "Game 001"]);
         assert.equal(await firstCard.getByText("Expansión", { exact: true }).count(), 1);
         assert.equal(new URL(page.url()).pathname, path.split("?")[0], "loading preserves the entry route");
-        snapshots.push(await visibleUi(page));
+        snapshots.push(await categoryParitySnapshot(page));
       }
       await mkdir("output/playwright/category-search-parity", { recursive: true });
       await writeFile(`output/playwright/category-search-parity/${name}-visible-dom.json`, JSON.stringify(snapshots));
       const hashes = snapshots.map(value => createHash("sha256").update(JSON.stringify(value)).digest("hex"));
-      assert.equal(hashes[1], hashes[0], "category/Search visible DOM and geometry must match; see retained JSON");
-      assert.equal(hashes[2], hashes[0], "page-two category/Search visible DOM and geometry must match");
+      assert.equal(hashes[1], hashes[0], "shared category/Search DOM and geometry must match; see retained JSON");
+      assert.equal(hashes[2], hashes[0], "shared page-two category/Search DOM and geometry must match");
       await page.screenshot({ path: `output/playwright/category-search-parity/${name}.png` });
       assert.deepEqual(errors, []);
     } finally { await browser.close(); await server.close(); }

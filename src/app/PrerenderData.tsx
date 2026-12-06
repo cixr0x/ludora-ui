@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
 
-import type { HomepageStats } from "./data/catalog";
 import type { Game, GameDetail } from "./data/games";
 
 export interface PrerenderedProduct extends GameDetail {
@@ -40,7 +39,6 @@ export interface PrerenderedFeaturedGame {
 export interface PrerenderData {
   homepage?: {
     featuredGames: PrerenderedFeaturedGame[];
-    stats?: HomepageStats;
   };
   product?: PrerenderedProduct;
   catalogPage?: CatalogPageData;

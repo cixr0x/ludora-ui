@@ -161,7 +161,9 @@ function FeedbackForm({ selection, status, onStatusChange, onBack }: {
     submissionStarted.current = true;
     onStatusChange("submitting");
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), FEEDBACK_REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => {
+      controller.abort(new DOMException("Feedback request timed out", "TimeoutError"));
+    }, FEEDBACK_REQUEST_TIMEOUT_MS);
     try {
       await submitContactForm({ name: "Ludo Radar", email: selection.option.email, message }, controller.signal);
       onStatusChange("success");

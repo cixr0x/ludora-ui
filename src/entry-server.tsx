@@ -3,11 +3,11 @@ import { createMemoryRouter } from "react-router";
 
 import App from "./app/App";
 import type { ApiItem } from "./app/api/catalog";
-import { mapApiItemToDetail, mapApiItemToGame, type HomepageStats } from "./app/data/catalog";
+import { mapApiItemToDetail, mapApiItemToGame } from "./app/data/catalog";
 import { routeDefinitions } from "./app/routes";
 import { productSeoMetadata } from "./app/utils/productSeo.js";
 import { productPath } from "./app/utils/productRoutes.js";
-import { DEFAULT_SITE_URL } from "./app/utils/siteSeo.js";
+import { ABOUT_PAGE_METADATA, DEFAULT_SITE_URL } from "./app/utils/siteSeo.js";
 import type { PrerenderedFeaturedGame } from "./app/PrerenderData";
 import type { CatalogPageData } from "./app/PrerenderData";
 import { catalogSeoMetadata } from "./app/utils/catalogSeo.js";
@@ -36,14 +36,12 @@ export function renderCatalogDocument({ model, template, siteUrl = DEFAULT_SITE_
 
 export function renderHomepageDocument({
   featuredGames,
-  stats,
   template,
 }: {
   featuredGames: PrerenderedFeaturedGame[];
-  stats?: HomepageStats;
   template: string;
 }): string {
-  const prerenderData = { homepage: { featuredGames, stats } };
+  const prerenderData = { homepage: { featuredGames } };
   const router = createMemoryRouter(routeDefinitions, { initialEntries: ["/"] });
   const appHtml = renderToString(<App prerenderData={prerenderData} router={router} />);
   const rootMarkup = `<div id="root">${appHtml}</div><script id="ludo-radar-prerender-data" type="application/json">${serializeJsonForHtml(prerenderData)}</script>`;
@@ -54,6 +52,26 @@ export function renderHomepageDocument({
   }
 
   return document;
+}
+
+export function renderAboutDocument({ template, siteUrl = DEFAULT_SITE_URL }: {
+  template: string; siteUrl?: string;
+}): { canonicalPath: string; document: string } {
+  const { canonicalPath, title, description } = ABOUT_PAGE_METADATA;
+  const router = createMemoryRouter(routeDefinitions, { initialEntries: [canonicalPath] });
+  const appHtml = renderToString(<App router={router} />);
+  let document = template.replace(/<div id="root"><\/div>/, () => `<div id="root">${appHtml}</div>`);
+  if (document === template) throw new Error("Could not find the About page root template");
+
+  const canonicalUrl = new URL(canonicalPath, siteUrl).href;
+  document = replaceTitle(document, title);
+  for (const key of ["description", "twitter:description"]) document = replaceMeta(document, "name", key, description);
+  document = replaceMeta(document, "name", "twitter:title", title);
+  document = replaceMeta(document, "property", "og:title", title);
+  document = replaceMeta(document, "property", "og:description", description);
+  document = replaceMeta(document, "property", "og:url", canonicalUrl);
+  document = replaceCanonical(document, canonicalUrl);
+  return { canonicalPath, document };
 }
 
 export function renderProductDocument({

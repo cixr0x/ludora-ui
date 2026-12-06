@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Outlet, useLocation } from "react-router";
+import { CookieNotice } from "./components/CookieNotice";
 import { FeedbackDialog, type FeedbackGame } from "./components/FeedbackDialog";
 import { GoogleAnalytics } from "./components/GoogleAnalytics";
 import { ScrollToTop } from "./components/ScrollToTop";
@@ -21,6 +22,7 @@ export function Root() {
       <ScrollToTop />
       <Outlet context={setFeedbackGame} />
       <SiteFooter />
+      <CookieNotice />
       <FeedbackDialog key={pathname} game={currentGame} />
     </>
   );

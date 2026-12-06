@@ -195,6 +195,12 @@ test("feedback closes on browser Back and leaves the footer attribution clear", 
           await route.fulfill({ status: 201, json: { data: { id: 1 } } });
         }, { times: 1 });
         const failedRequests = [];
+        const reports = [];
+        const isReport = url => url.pathname === "/api/client-errors";
+        await page.route(isReport, async route => {
+          reports.push(route.request().postDataJSON());
+          await route.fulfill({ status: 204 });
+        });
         const recordFailure = request => {
           if (isContact(new URL(request.url()))) failedRequests.push(request.failure()?.errorText);
         };
@@ -208,6 +214,9 @@ test("feedback closes on browser Back and leaves the footer attribution clear", 
           await page.clock.fastForward(1_000);
           await expect(dialog.getByRole("alert")).toHaveText("No pudimos enviar el mensaje. Intenta de nuevo.");
           await expect.poll(() => failedRequests).toContain("net::ERR_ABORTED");
+          await expect.poll(() => reports).toContainEqual({
+            operation: "contact", endpoint: "/api/contact", method: "POST", kind: "timeout", durationMs: expect.any(Number),
+          });
           await expect(message).toBeEditable();
           await expect(message).toHaveValue("Comentario que quiero conservar.");
           await expect(submit).toBeEnabled();
@@ -215,6 +224,7 @@ test("feedback closes on browser Back and leaves the footer attribution clear", 
           await expect(dialog.getByRole("button", { name: "Cerrar", exact: true })).toBeEnabled();
         } finally {
           page.off("requestfailed", recordFailure);
+          await page.unroute(isReport);
           releaseResponse();
         }
       });

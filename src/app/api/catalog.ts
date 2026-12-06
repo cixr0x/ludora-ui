@@ -1,3 +1,4 @@
+import { createApiFetch } from "../utils/apiFetch.js";
 import { buildCatalogSearchParams } from "../utils/catalogSearch.js";
 
 export interface ApiTaxonomyEntry {
@@ -193,6 +194,7 @@ interface ApiFrontPage extends ApiEnvelope<ApiFrontPageRow[]> {
 }
 
 const API_BASE_URL = ((import.meta.env.VITE_LUDORA_API_URL as string | undefined) ?? "").replace(/\/$/, "");
+const apiFetch = createApiFetch(API_BASE_URL);
 
 export async function fetchFrontPage(): Promise<ApiFrontPage> {
   return fetchEnvelope<ApiFrontPage>("/api/front-page");
@@ -207,7 +209,7 @@ export async function reportBannerEventAction(
   action: "click" | "positive" | "negative" | "dismiss" | "impression",
 ): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/api/events/${encodeURIComponent(id)}/stats/${action}`, {
+    await apiFetch(`/api/events/${encodeURIComponent(id)}/stats/${action}`, {
       method: "POST",
       keepalive: true,
     });
@@ -287,7 +289,7 @@ export async function fetchCatalogFilterOptions(): Promise<ApiCatalogFilterOptio
 }
 
 export async function submitContactForm(submission: ContactFormSubmission, signal?: AbortSignal): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/contact`, {
+  const response = await apiFetch("/api/contact", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -347,14 +349,15 @@ export async function fetchLudoscopioItems(
   input: LudoscopioInput,
   signal: AbortSignal,
 ): Promise<{ data: ApiItem[]; meta: { count: number; limit: number; filters: LudoscopioFilters } }> {
-  const response = await fetch(`${API_BASE_URL}/api/items/ludoscopio`, {
+  const path = "/api/items/ludoscopio";
+  const response = await apiFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
     signal,
   });
   if (!response.ok) throw new Error(`Ludora API request failed with ${response.status}`);
-  return response.json();
+  return apiFetch.read(path, response, () => response.json(), { method: "POST", signal });
 }
 
 export async function fetchItem(id: number, signal?: AbortSignal): Promise<ApiItem> {
@@ -367,10 +370,10 @@ async function fetchData<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 async function fetchEnvelope<T extends ApiEnvelope<unknown>>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { signal });
+  const response = await apiFetch(path, { signal });
   if (!response.ok) {
     throw new Error(`Ludora API request failed with ${response.status}`);
   }
 
-  return response.json();
+  return apiFetch.read(path, response, () => response.json(), { signal });
 }

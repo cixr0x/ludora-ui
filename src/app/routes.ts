@@ -4,6 +4,7 @@ import { Home } from "./pages/Home";
 import { GameDetail } from "./pages/GameDetail";
 import { Browse } from "./pages/Browse";
 import { Explore } from "./pages/Explore";
+import { AboutLudoRadar } from "./pages/AboutLudoRadar";
 import { PrivacyPolicy } from "./pages/PrivacyPolicy";
 import { TermsOfService } from "./pages/TermsOfService";
 import { Catalog } from "./pages/Catalog";
@@ -25,6 +26,7 @@ export const routeDefinitions: RouteObject[] = [
       { path: "game/:id", Component: GameDetail },
       { path: "browse/:genre", Component: Browse },
       { path: "search", Component: Explore },
+      { path: "que-es-ludo-radar", Component: AboutLudoRadar },
       { path: "privacidad", Component: PrivacyPolicy },
       { path: "terminos", Component: TermsOfService },
     ],

@@ -6,29 +6,22 @@ import { chromium } from "@playwright/test";
 import { startFixtureServer } from "./fixture-server.mjs";
 
 const sentence = "Descubre juegos de mesa, compara precios y encuentra ofertas disponibles en tiendas de México.";
-const heading = "Compara precios de juegos de mesa en México";
+const comparisonCopy = /Compara precios de juegos de mesa en México|productos? en el catálogo|tiendas? monitoreadas?|Ver catálogo|Explorar categorías/;
 const title = "Comparador de precios de juegos de mesa en México | Ludo Radar";
 
-test("the homepage exposes its comparison heading, catalog link and published counts before and after hydration", { timeout: 60000 }, async () => {
-  const server = await startFixtureServer({ catalog: true, homepageStats: { catalogProductCount: 50, trackedStoreCount: 13 } });
+test("the homepage keeps header metadata and crawl links before and after hydration", { timeout: 60000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const assertHomepageContent = async page => {
       const nav = page.locator('header nav[aria-label="Catálogo y categorías"]');
-      const section = page.locator('section[aria-labelledby="homepage-title"]');
       assert.equal(await nav.evaluate(element => element.hidden), true);
       assert.equal(await nav.isVisible(), false);
       assert.equal(await page.getByRole("navigation", { name: "Catálogo y categorías" }).count(), 0);
-      assert.equal(await page.getByRole("heading", { name: heading, level: 1, exact: true }).isVisible(), true);
+      assert.equal(await page.locator("main").getByText(comparisonCopy).count(), 0);
       assert.equal(await page.getByRole("heading", { name: "Juegos destacados", exact: true }).count(), 0);
       assert.deepEqual(await nav.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), ["/juegos-de-mesa", "/categorias"]);
-      assert.deepEqual(await section.locator("nav a").evaluateAll(links => links.map(link => link.getAttribute("href"))), ["/juegos-de-mesa", "/categorias"]);
-      const catalog = section.getByRole("link", { name: "Ver catálogo", exact: true });
-      assert.equal(await catalog.isVisible(), true);
-      assert.equal(await catalog.getAttribute("href"), "/juegos-de-mesa");
-      assert.equal(await section.locator('ul a[href^="/game/"]').count(), 8);
-      assert.equal(await section.getByText("50 productos en el catálogo", { exact: true }).isVisible(), true);
-      assert.equal(await section.getByText("13 tiendas monitoreadas", { exact: true }).isVisible(), true);
+      assert.equal(await page.locator('main [hidden] a[href^="/game/"]').count(), 8);
       assert.equal(await page.locator("header").getByText(sentence, { exact: true }).isVisible(), true);
       assert.equal(await page.title(), title);
       assert.equal(await page.locator('meta[property="og:title"]').getAttribute("content"), title);
@@ -76,15 +69,15 @@ test("the homepage exposes its comparison heading, catalog link and published co
       json: { data: [], meta: { catalog_product_count: 9876, tracked_store_count: 21 } },
     }));
     await hydrated.goto("http://127.0.0.1:5175/", { waitUntil: "commit" });
-    await hydrated.locator('section[aria-labelledby="homepage-title"]').waitFor({ state: "attached" });
+    await hydrated.locator("main").waitFor({ state: "attached" });
     await hydrated.evaluate(() => { window.originalHomeRoot = document.getElementById("root").firstChild; });
     releaseClient(); await hydrated.waitForLoadState("networkidle");
     await assertHomepageContent(hydrated);
     assert.equal(await hydrated.evaluate(() => window.originalHomeRoot === document.getElementById("root").firstChild), true);
-    await hydrated.getByRole("link", { name: "Ver catálogo", exact: true }).click();
-    await hydrated.waitForURL("**/juegos-de-mesa");
+    await hydrated.getByRole("link", { name: "Explorar catálogo", exact: true }).click();
+    await hydrated.waitForURL("**/search");
     await hydrated.locator('header a[href="/"]').click();
-    await hydrated.getByRole("heading", { name: heading, level: 1, exact: true }).waitFor();
+    await hydrated.waitForURL("http://127.0.0.1:5175/");
     await hydrated.getByPlaceholder("Buscar juegos...").fill("Dixit");
     await hydrated.getByPlaceholder("Buscar juegos...").press("Enter");
     await hydrated.waitForURL("**/search?q=Dixit");
@@ -92,7 +85,7 @@ test("the homepage exposes its comparison heading, catalog link and published co
   } finally { await browser.close(); await server.close(); }
 });
 
-test("a homepage reached from another document loads available aggregate counts from the existing feed", { timeout: 60000 }, async () => {
+test("a homepage reached from another document ignores aggregate counts in the front page feed", { timeout: 60000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -103,17 +96,8 @@ test("a homepage reached from another document loads available aggregate counts 
     await page.goto("http://127.0.0.1:5175/search");
     await page.locator('header a[href="/"]').click();
     await page.waitForURL("http://127.0.0.1:5175/");
-    await page.getByText("9,876 productos en el catálogo", { exact: true }).waitFor();
-    assert.equal(await page.getByText("0 tiendas monitoreadas", { exact: true }).isVisible(), true);
+    await page.getByText("No pudimos cargar el catálogo.", { exact: true }).waitFor();
+    assert.equal(await page.locator("main").getByText(comparisonCopy).count(), 0);
     assert.equal(await page.locator("#ludo-radar-prerender-data").count(), 0);
-
-    await page.unroute("**/api/front-page");
-    await page.route("**/api/front-page", route => route.fulfill({
-      json: { data: [], meta: { catalog_product_count: 9876, tracked_store_count: "unknown" } },
-    }));
-    await page.goto("http://127.0.0.1:5175/search");
-    await page.locator('header a[href="/"]').click();
-    await page.getByText("9,876 productos en el catálogo", { exact: true }).waitFor();
-    assert.equal(await page.getByText(/tiendas monitoreadas/).count(), 0);
   } finally { await browser.close(); await server.close(); }
 });

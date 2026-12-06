@@ -54,6 +54,14 @@ test("compiled publications reconcile significant changes, removals and exact si
     assert.equal(build.code, 0, build.output.slice(-6000));
     let previous = await inspectPublication(livePath, origin);
     const firstDate = previous.manifest.publishedAt;
+    const about = "/que-es-ludo-radar";
+    assert.equal(previous.manifest.pages[about]?.lastmod, firstDate);
+    assert.match(previous.sitemap, /<loc>https:\/\/www\.ludoradar\.mx\/que-es-ludo-radar<\/loc>/);
+    const aboutDocument = await documentAt(origin, about);
+    assert.match(aboutDocument, /<title>¿Qué es Ludo Radar\? \| Comparador de precios de juegos de mesa<\/title>/);
+    assert.match(aboutDocument, /<meta name="description" content="Descubre juegos de mesa y compara precios en más de 80 tiendas de México\. Encuentra disponibilidad, ofertas y dónde comprar tus juegos favoritos con Ludo Radar\."/);
+    assert.match(visibleText(aboutDocument), /Ludo Radar incluye un poderoso comparador de precios de juegos de mesa en México/);
+    assert.match(aboutDocument, /href="\/search\?ludoscopio=open"/);
     const runtimeDirectory = previous.manifest.runtimeDirectory;
     const runtimeHash = await fileHash(join(runtimeDirectory, "release.json"));
     const runner = join(root, "refresh-seo.mjs");
@@ -86,10 +94,6 @@ test("compiled publications reconcile significant changes, removals and exact si
     const catalog = "/juegos-de-mesa", category = "/categoria/7/estrategia";
     assert.ok(previous.manifest.pages[`${catalog}/pagina/2`]);
     assert.ok(previous.manifest.pages[`${category}/pagina/2`]);
-    const homepage = await documentAt(origin, "/");
-    assert.match(visibleText(homepage), /49 productos en el catálogo/);
-    assert.doesNotMatch(visibleText(homepage), /tiendas monitoreadas/);
-
     // A successful source re-check alone must preserve the exact published HTML and XML.
     records = records.map(record => ({ ...record, updated_at: "2030-01-01T00:00:00Z", offers: record.offers.map(value => ({
       ...value, refreshed_date: "2030-01-01T00:00:00Z", raw_price: "$350 MXN rechecked",
@@ -110,8 +114,7 @@ test("compiled publications reconcile significant changes, removals and exact si
 
     const added = completeRecord(catalogFixtures()[49]); added.categories = [{ id: 7, name: "Estrategia" }, { id: 10, name: "Cooperativos" }];
     records.push(added);
-    previous = await successful(["/", "/game/50/juego-50", catalog, `${catalog}/pagina/2`, category, "/categorias", "/categoria/10/cooperativos"], [game3]);
-    assert.match(visibleText(await documentAt(origin, "/")), /50 productos en el catálogo/);
+    previous = await successful(["/game/50/juego-50", catalog, `${catalog}/pagina/2`, category, "/categorias", "/categoria/10/cooperativos"], ["/", game3]);
 
     records[1].canonical_name = 'Juego 02: Nueva edición & "más"';
     records[1].canonical_path = productPath(2, records[1].canonical_name);
@@ -131,8 +134,7 @@ test("compiled publications reconcile significant changes, removals and exact si
     assert.equal((await fetch(`${origin}/categoria/9/tematicos`)).status, 404);
 
     records = records.slice(0, 48);
-    previous = await successful(["/", catalog, category, "/categorias"], [game3]);
-    assert.match(visibleText(await documentAt(origin, "/")), /48 productos en el catálogo/);
+    previous = await successful([catalog, category, "/categorias"], ["/", game3]);
     for (const removed of ["/game/49/juego-49", "/game/50/juego-50", `${catalog}/pagina/2`, `${category}/pagina/2`, "/categoria/10/cooperativos"]) {
       assert.equal(previous.manifest.pages[removed], undefined, removed);
       assert.equal((await fetch(`${origin}${removed}`)).status, 404, removed);
