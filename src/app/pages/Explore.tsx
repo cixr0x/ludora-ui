@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { SearchContextBar } from "../components/SearchContextBar";
 import { discoveryPath, RADAR_PATH } from "../utils/discoveryRoutes";
@@ -96,7 +96,6 @@ function DiscoveryHub() {
                 <h3 className="text-lg font-semibold leading-tight sm:text-xl">{name}</h3>
                 <p className="mt-1 text-sm text-neutral-300 sm:text-base">{description}</p>
               </div>
-              <ArrowRight className="mr-2 hidden size-5 shrink-0 text-neutral-400 md:block" aria-hidden="true" />
             </Link>
           </li>
         ))}
