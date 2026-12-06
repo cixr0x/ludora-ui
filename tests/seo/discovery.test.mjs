@@ -107,7 +107,7 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     await expect(page.getByPlaceholder("Nombre, temática, mecánica…")).toBeVisible();
     await expect(sections).toHaveCount(0);
     await page.getByRole("link", { name: "Explorar catálogo" }).click();
-    await expect(contextSections.getByRole("link", { name: "Búsqueda" })).toHaveAttribute("aria-current", "page");
+    await expect(contextSections.getByRole("link", { name: "Búsqueda manual", exact: true })).toHaveAttribute("aria-current", "page");
     await contextSections.getByRole("link", { name: "Ludo Radar" }).click();
     await expect(contextSections.getByRole("link", { name: "Ludo Radar" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Ludo Radar", exact: true })).toBeVisible();
@@ -122,8 +122,8 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     await page.goForward();
     await expect(contextSections.getByRole("link", { name: "Ludo Radar" })).toHaveAttribute("aria-current", "page");
     assert.deepEqual(prompts, ["Cooperativo para dos"]);
-    await contextSections.getByRole("link", { name: "Búsqueda" }).click();
-    await expect(contextSections.getByRole("link", { name: "Búsqueda" })).toHaveAttribute("aria-current", "page");
+    await contextSections.getByRole("link", { name: "Búsqueda manual", exact: true }).click();
+    await expect(contextSections.getByRole("link", { name: "Búsqueda manual", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator('[aria-label="Resultados de juegos"] > a').first()).toBeVisible();
     await expect(page.getByText("Resultados para “Cooperativo para dos”")).toHaveCount(0);
     await expect(page).toHaveURL(origin + "/search");
