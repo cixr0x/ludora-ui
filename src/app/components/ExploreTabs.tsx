@@ -8,8 +8,8 @@ export function ExploreTabs({ radarActive }: { radarActive: boolean }) {
   const idle = "text-neutral-300 hover:bg-neutral-800 hover:text-white";
 
   return (
-    <nav aria-label="Secciones de Explorar" className="flex justify-center border-y border-white/5 bg-neutral-950 px-4 py-2">
-      <div className="grid w-full max-w-72 grid-cols-2 gap-1 rounded-full border border-white/10 bg-neutral-900 p-1">
+    <nav aria-label="Secciones de Explorar" className="ml-auto">
+      <div className="grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-neutral-900 p-1">
         <Link
           to="/search"
           state={{ exploreResultMode: "ordinary" }}

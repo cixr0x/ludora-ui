@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams, type NavigateOptions } from "react-router";
 import { productPath } from "../utils/productRoutes.js";
-import { ArrowLeft, Search as SearchIcon, X, Dices, SlidersHorizontal, ChevronDown, ChevronRight } from "lucide-react";
+import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight } from "lucide-react";
 import type { LudoscopioFilters } from "../api/catalog";
 import {
   loadCatalogFilterOptions,
@@ -16,7 +16,7 @@ import { ImageWithFallback } from "../components/figma/ImageWithFallback";
 import { SiteHeader } from "../components/SiteHeader";
 import { t } from "../data/translations";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
-import { ExploreTabs } from "../components/ExploreTabs";
+import { SearchContextBar } from "../components/SearchContextBar";
 import type { CatalogPageData } from "../PrerenderData";
 import { CatalogPagination } from "../components/CatalogPagination";
 import { catalogSeoMetadata } from "../utils/catalogSeo.js";
@@ -608,33 +608,22 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       }}
     >
       <SiteHeader
-        contextBar={<>
-          {showExploreTabs && <ExploreTabs radarActive={isLudoscopio} />}
-          <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/5 px-4 py-2 sm:px-8">
-            <button
-              onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"))}
-              className="flex items-center gap-2 text-neutral-400 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="text-sm">Volver</span>
-            </button>
-            <span className="text-neutral-700">|</span>
-            <SlidersHorizontal className="w-4 h-4 text-fuchsia-400" />
-            <span className="text-white text-sm">Encuentra tu próximo juego</span>
+        contextBar={
+          <SearchContextBar radarActive={showExploreTabs ? isLudoscopio : undefined}>
             <span className="text-neutral-600 text-sm">
               {isResultsLoading ? "· Cargando" : `· ${resultCountText}`}
             </span>
             {activeFilterCount > 0 && (
               <button
                 onClick={clearAll}
-                className="ml-auto text-xs text-neutral-500 hover:text-fuchsia-300 transition-colors flex items-center gap-1"
+                className={`${showExploreTabs ? "" : "ml-auto "}text-xs text-neutral-500 hover:text-fuchsia-300 transition-colors flex items-center gap-1`}
               >
                 <X className="w-3 h-3" />
                 Borrar todo ({activeFilterCount})
               </button>
             )}
-          </div>
-        </>}
+          </SearchContextBar>
+        }
       />
 
       <main className="w-full px-4 py-8 sm:px-6 lg:px-8 grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">

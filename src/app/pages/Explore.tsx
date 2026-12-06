@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ExploreTabs } from "../components/ExploreTabs";
+import { SearchContextBar } from "../components/SearchContextBar";
 import { discoveryPath, RADAR_PATH } from "../utils/discoveryRoutes";
 import { GameDiscovery } from "../components/GameDiscovery";
 import { GameGuide, GUIDE_PATH } from "../components/GameGuide";
@@ -45,7 +45,7 @@ export function Explore() {
   if (tool === "mezcla" || tool === "similares") content = <GameDiscovery mode={tool === "mezcla" ? "mix" : "similar"} />;
   return (
     <div className="min-h-screen bg-neutral-950 text-white">
-      <SiteHeader contextBar={<ExploreTabs radarActive />} />
+      <SiteHeader contextBar={<SearchContextBar radarActive />} />
       <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
         {content}
       </main>

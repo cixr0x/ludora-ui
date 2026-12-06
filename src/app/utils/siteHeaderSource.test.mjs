@@ -52,6 +52,7 @@ test("site header submits its text search to the Explore page", () => {
 test("public pages use SiteHeader for consistent top navigation", () => {
   const homeSource = source("../pages/Home.tsx");
   const searchSource = source("../pages/Search.tsx");
+  const searchContextBarSource = source("../components/SearchContextBar.tsx");
   const browseSource = source("../pages/Browse.tsx");
   const detailSource = source("../pages/GameDetail.tsx");
 
@@ -65,7 +66,8 @@ test("public pages use SiteHeader for consistent top navigation", () => {
     assert.doesNotMatch(pageSource, /<div className="sticky top-0 z-40/);
   }
 
-  assert.match(searchSource, /Encuentra tu pr(?:o|\u00f3)ximo juego/u);
+  assert.match(searchSource, /<SiteHeader\s+contextBar=\{\s*<SearchContextBar\b/);
+  assert.match(searchContextBarSource, /Encuentra tu pr(?:o|\u00f3)ximo juego/u);
   assert.match(searchSource, /const requestedTextQuery = searchParams\.get\("q"\)\?\.trim\(\) \?\? ""/);
   assert.match(searchSource, /const \[query, setQuery\] = useState\(queryHandoff\?\.value \?\? requestedTextQuery\)/);
   assert.match(searchSource, /setQuery\(current => current\.trim\(\) === requestedTextQuery \? current : requestedTextQuery\)/);
