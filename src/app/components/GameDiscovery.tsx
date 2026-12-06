@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { ArrowLeft, Plus, Search, Shuffle, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { fetchDiscovery, fetchItem, fetchPopularDiscoveryGames, fetchSearchResults, type DiscoveryMode, type DiscoverySource } from "../api/catalog";
 import { mapApiItemToGame, mapApiItemToSearchResult, type CatalogSearchResult } from "../data/catalog";
 import type { Game } from "../data/games";
+import { appendUniqueCatalogResults, hasMoreCatalogResults } from "../utils/catalogSearch.js";
 import { discoveryPath, RADAR_PATH, readDiscoveryIds } from "../utils/discoveryRoutes";
 import { HOME_SEARCH_DEBOUNCE_MS, HOME_SEARCH_LIMIT, homeSearchQuery } from "../utils/homeSearch.js";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
@@ -18,51 +19,104 @@ function Cover({ game }: { game: Game }) {
   return game.image ? <ImageWithFallback src={game.image} alt="" className="size-10 shrink-0 rounded object-contain" /> : null;
 }
 
-function GamePicker({ chosen, onChoose, inputRef }: {
+function GameNameMatches({ query, chosen, onChoose }: {
+  query: string;
+  chosen: Game[];
+  onChoose: (game: Game) => void;
+}) {
+  const [games, setGames] = useState<Game[]>();
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const nextOffset = useRef<number | null>(0);
+  const request = useRef<AbortController | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const loadPage = useCallback(async () => {
+    const offset = nextOffset.current;
+    if (offset === null || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("loading");
+    try {
+      const items = await fetchSearchResults({ query, limit: HOME_SEARCH_LIMIT, offset }, controller.signal);
+      if (controller.signal.aborted) return;
+      const page = items.map(item => mapApiItemToGame(item));
+      nextOffset.current = hasMoreCatalogResults(items.length, HOME_SEARCH_LIMIT) ? offset + items.length : null;
+      setGames(current => appendUniqueCatalogResults(current, page));
+      setStatus("ready");
+    } catch {
+      if (!controller.signal.aborted) setStatus("error");
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }, [query]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadPage(), HOME_SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [loadPage]);
+
+  useEffect(() => {
+    const root = listRef.current;
+    const end = endRef.current;
+    if (status !== "ready" || nextOffset.current === null || !root || !end || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!active || !entries.some(entry => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      void loadPage();
+    }, { root, rootMargin: "0px 0px 48px" });
+    observer.observe(end);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [games, loadPage, status]);
+
+  return <div className="mt-2" aria-live="polite">
+    {games && (games.length ? <div ref={listRef} role="region" aria-label="Coincidencias por nombre" tabIndex={0}
+      className="max-h-64 overflow-y-auto focus-visible:outline-2 focus-visible:outline-fuchsia-400">
+      {games.map(game => {
+        const included = chosen.some(seed => seed.id === game.id);
+        return <button type="button" key={game.id} disabled={included} aria-label={`${included ? "Ya elegiste" : "Elegir"} ${game.name}`}
+          onClick={() => onChoose(game)}
+          className="flex min-h-11 w-full items-center gap-3 border-b border-neutral-800 py-2 text-left hover:bg-neutral-900 disabled:opacity-50">
+          <Cover game={game} /><span className="min-w-0 flex-1">{game.name}{game.isExpansion && <small className="ml-2 text-neutral-400">Expansión</small>}</span>
+          {included ? <small>Elegido</small> : <Plus aria-hidden="true" className="size-4 text-fuchsia-300" />}
+        </button>;
+      })}
+      <div ref={endRef} aria-hidden="true" className="h-px" />
+    </div> : <p className="text-sm text-neutral-400">No encontramos juegos con ese nombre.</p>)}
+    {status === "loading" && <p className="text-sm text-neutral-400">{games ? "Buscando más juegos…" : "Buscando juegos…"}</p>}
+    {status === "error" && <div role="alert" className="text-sm text-neutral-300">
+      {games ? "No se pudieron cargar más juegos." : "No se pudo buscar el juego."}{" "}
+      <button type="button" onClick={() => void loadPage()} className={textLink}>Reintentar</button>
+    </div>}
+  </div>;
+}
+
+function GamePicker({ chosen, onChoose, inputRef, input, query, onInputChange }: {
   chosen: Game[];
   onChoose: (game: Game) => void;
   inputRef: RefObject<HTMLInputElement>;
+  input: string;
+  query: string;
+  onInputChange: (value: string) => void;
 }) {
-  const [input, setInput] = useState("");
-  const query = homeSearchQuery(input);
-  const [lookup, setLookup] = useState<{ query: string; games?: Game[]; error?: boolean }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!query) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetchSearchResults({ query, limit: HOME_SEARCH_LIMIT }, controller.signal)
-        .then(items => {
-          if (!controller.signal.aborted) setLookup({ query, games: items.map(item => mapApiItemToGame(item)) });
-        })
-        .catch(() => { if (!controller.signal.aborted) setLookup({ query, error: true }); });
-    }, HOME_SEARCH_DEBOUNCE_MS);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, attempt]);
-  const games = lookup?.query === query ? lookup.games : undefined;
   return (
     <div>
       <label htmlFor="discovery-game" className="text-sm text-neutral-300">Buscar un juego por nombre</label>
       <div className="mt-2 flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 focus-within:border-fuchsia-400">
         <Search aria-hidden="true" className="size-4 shrink-0 text-neutral-400" />
         <input ref={inputRef} id="discovery-game" type="search" autoComplete="off" placeholder="Escribe al menos dos letras" value={input}
-          onChange={e => setInput(e.target.value)} className="min-h-11 w-full min-w-0 bg-transparent text-white outline-none" />
+          onChange={e => onInputChange(e.target.value)} className="min-h-11 w-full min-w-0 bg-transparent text-white outline-none" />
       </div>
-      {query && <div className="mt-2" aria-live="polite">
-        {lookup?.query === query && lookup.error ?
-          <div role="alert" className="text-sm text-neutral-300">No se pudo buscar el juego. <button onClick={() => { setLookup(undefined); setAttempt(i => i + 1); }} className={textLink}>Reintentar</button></div>
-          : !games ? <p className="text-sm text-neutral-400">Buscando juegos…</p>
-          : !games.length ? <p className="text-sm text-neutral-400">No encontramos juegos con ese nombre.</p>
-          : games.map(game => {
-            const included = chosen.some(seed => seed.id === game.id);
-            return <button type="button" key={game.id} disabled={included} aria-label={`${included ? "Ya elegiste" : "Elegir"} ${game.name}`}
-              onClick={() => { setInput(""); onChoose(game); }}
-              className="flex min-h-11 w-full items-center gap-3 border-b border-neutral-800 py-2 text-left hover:bg-neutral-900 disabled:opacity-50">
-              <Cover game={game} /><span className="min-w-0 flex-1">{game.name}{game.isExpansion && <small className="ml-2 text-neutral-400">Expansión</small>}</span>
-              {included ? <small>Elegido</small> : <Plus aria-hidden="true" className="size-4 text-fuchsia-300" />}
-            </button>;
-          })}
-      </div>}
+      {query && <GameNameMatches key={query} query={query} chosen={chosen} onChoose={onChoose} />}
     </div>
   );
 }
@@ -116,6 +170,8 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
   }, [mode, idsKey, results, attempt, loadedEditor]);
   const mix = mode === "mix";
   const pickerInput = useRef<HTMLInputElement>(null);
+  const [nameInput, setNameInput] = useState("");
+  const nameQuery = homeSearchQuery(nameInput);
   const select = (next: Game[]) => {
     navigate(discoveryPath(mode, next.map(seed => seed.id), !mix), { replace: mix, state: { radarSeeds: next } });
   };
@@ -127,6 +183,7 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
   };
   const choose = (game: Game) => {
     if (!canChoose || ids.includes(game.id)) return;
+    setNameInput("");
     select([...seeds, game]);
   };
   if (error) return <div role="alert" className="space-y-2"><p>No pudimos consultar los juegos seleccionados.</p>
@@ -137,14 +194,15 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
     <h1 className="mt-3 text-3xl font-bold">{mix ? "La Mezcladora" : "Si te gustó…"}</h1>
     <p className="mt-2 text-neutral-300">{mix ? "Elige dos o tres juegos para descubrir cuáles combinan sus mecánicas." : "Elige un juego que te guste para encontrar otros con rasgos en común."}</p>
     <div className="mt-6 max-w-2xl space-y-4">
-      {canChoose && <GamePicker chosen={seeds} onChoose={choose} inputRef={pickerInput} />}
+      {canChoose && <GamePicker chosen={seeds} onChoose={choose} inputRef={pickerInput}
+        input={nameInput} query={nameQuery} onInputChange={setNameInput} />}
       {seeds.length > 0 && <SeedChips seeds={seeds} onRemove={id => select(seeds.filter(seed => seed.id !== id))} />}
       {mix && <button ref={canChoose ? undefined : restorePopularFocus} type="button" disabled={seeds.length < 2} className={primary}
         onClick={() => navigate(discoveryPath(mode, ids, true), { state: { radarSeeds: seeds } })}>
         <Shuffle className="size-4" aria-hidden="true" /> Encontrar la mezcla
       </button>}
     </div>
-    {canChoose && !!popularGames?.length && <section className="mt-6">
+    {canChoose && !nameQuery && !!popularGames?.length && <section className="mt-6">
       <h2 className="mb-3 text-xl font-semibold">Juegos populares</h2>
       <RelatedRow games={popularGames} selection={{ chosenIds: ids, onChoose: choose, position: popularPosition, fallbackFocus: pickerInput }} />
     </section>}

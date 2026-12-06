@@ -20,6 +20,104 @@ async function expectSearchCardDetails(card, synopsis) {
   if (synopsis) await expect(details.locator("dd").last()).toBeVisible();
 }
 
+test("discovery name matches page inside the picker and restore popular games when cleared", { timeout: 40000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  let releaseFailure;
+  const failingPage = new Promise(resolve => { releaseFailure = resolve; });
+  let releaseStale;
+  const stalePage = new Promise(resolve => { releaseStale = resolve; });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const game = (id, name = `Juego ${id}`) => ({ id, canonical_name: name });
+    const nameRequests = [];
+    await page.route("**/api/items/discovery/popular", route => route.fulfill({ json: { data: [game(50, "Azul")] } }));
+    await page.route("**/api/client-errors", route => route.fulfill({ status: 204 }));
+    await page.route("**/api/items/search-results?**", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const query = params.get("q"), offset = Number(params.get("offset") ?? 0);
+      assert.equal(params.get("limit"), "8");
+      nameRequests.push([query, offset]);
+      const reply = data => route.fulfill({ json: { data } });
+      if (query === "viejo") {
+        await stalePage;
+        return reply([game(30, "Resultado anterior")]).catch(() => {});
+      }
+      if (query === "nuevo") return reply([game(40, "Resultado nuevo")]);
+      if (offset === 0) return reply(Array.from({ length: 8 }, (_, index) => game(index + 1)));
+      if (offset === 8) {
+        if (nameRequests.filter(([q, start]) => q === "juego" && start === 8).length === 1) {
+          await failingPage;
+          return route.fulfill({ status: 503 });
+        }
+        return reply(Array.from({ length: 8 }, (_, index) => game(index + 8)));
+      }
+      return reply(offset === 16 ? [game(15), game(16)] : []);
+    });
+
+    const popular = page.getByRole("heading", { name: "Juegos populares", exact: true });
+    const input = page.getByLabel("Buscar un juego por nombre");
+    const list = page.getByRole("region", { name: "Coincidencias por nombre" });
+    const scrollToEnd = () => list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await page.goto(origin + "/search?tab=radar&tool=mezcla");
+    await expect(popular).toBeVisible();
+    await input.fill("j");
+    await expect(popular).toBeVisible();
+    await input.fill("juego");
+    await expect(popular).toHaveCount(0);
+    await expect(list.getByRole("button", { name: "Elegir Juego 8", exact: true })).toBeVisible();
+    assert.ok(await list.evaluate(node => node.scrollHeight > node.clientHeight));
+    await scrollToEnd();
+    await expect.poll(() => nameRequests.length).toBe(2);
+    await list.evaluate(async node => {
+      node.scrollTop = 0;
+      await new Promise(requestAnimationFrame);
+      node.scrollTop = node.scrollHeight;
+      await new Promise(requestAnimationFrame);
+    });
+    releaseFailure();
+    await expect(list.getByRole("button", { name: "Elegir Juego 1", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Reintentar", exact: true }).click();
+    await expect(list.getByRole("button", { name: "Elegir Juego 15", exact: true })).toBeVisible();
+    await expect(list.getByRole("button", { name: "Elegir Juego 8", exact: true })).toHaveCount(1);
+    await scrollToEnd();
+    await expect(list.getByRole("button", { name: "Elegir Juego 16", exact: true })).toBeVisible();
+    await expect(list.getByRole("button")).toHaveCount(16);
+    await scrollToEnd();
+
+    await input.fill("viejo");
+    await expect.poll(() => nameRequests.at(-1)).toEqual(["viejo", 0]);
+    await input.fill("nuevo");
+    const newest = list.getByRole("button", { name: "Elegir Resultado nuevo", exact: true });
+    await expect(newest).toBeVisible();
+    releaseStale();
+    await expect(list.getByRole("button")).toHaveText(["Resultado nuevo"]);
+    assert.equal(await list.evaluate(node => node.scrollTop), 0);
+    assert.deepEqual(nameRequests, [["juego", 0], ["juego", 8], ["juego", 8], ["juego", 16], ["viejo", 0], ["nuevo", 0]]);
+
+    await input.fill("");
+    await expect(popular).toBeVisible();
+    await input.fill("nuevo");
+    await newest.click();
+    await expect(page.getByRole("button", { name: "Quitar Resultado nuevo", exact: true })).toBeVisible();
+    await expect(input).toHaveValue("");
+    await expect(popular).toBeVisible();
+
+    await page.goto(origin + "/search?tab=radar&tool=similares");
+    await expect(popular).toBeVisible();
+    await input.fill("nuevo");
+    await expect(newest).toBeVisible();
+    await expect(popular).toHaveCount(0);
+    await input.fill("n");
+    await expect(popular).toBeVisible();
+  } finally {
+    releaseFailure();
+    releaseStale();
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("popular game cards share seed selection and only load in the pickers", { timeout: 40000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
