@@ -8,7 +8,7 @@ const discoveryTools = [
   { name: "En tus palabras", description: "Describe lo que se te antoja jugar." },
   { name: "Si te gustó…", description: "Encuentra otro juego como tu favorito." },
   { name: "La Mezcladora", description: "Combina las mecánicas de dos o tres juegos." },
-  { name: "Brújula de mesa", description: "Responde cuatro preguntas sobre tu próxima partida." },
+  { name: "Partida a la medida", description: "Cuéntanos cómo será tu partida y descubre juegos para la ocasión." },
 ];
 
 const guideSteps = [

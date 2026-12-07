@@ -81,8 +81,8 @@ function DiscoveryHub() {
     {
       to: GUIDE_PATH,
       image: "/discovery-tools/brujula.webp",
-      name: "Brújula de mesa",
-      description: "Responde cuatro preguntas sobre tu próxima partida.",
+      name: "Partida a la medida",
+      description: "Cuéntanos cómo será tu partida y descubre juegos para la ocasión.",
     },
   ];
   return (

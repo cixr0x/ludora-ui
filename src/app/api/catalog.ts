@@ -250,15 +250,37 @@ export async function fetchSearchResults(query?: ApiItemsQuery, signal?: AbortSi
 }
 
 export type DiscoveryMode = "similar" | "mix";
-export type GuideAnswers = { players: string; minutes: string; complexity: string; style: string };
+export type GuideAnswers = {
+  players: string;
+  minutes: string;
+  complexity: string;
+  style: string;
+  mood: string;
+  age: string;
+  reading: string;
+  budget: string;
+  interaction: string;
+};
 export type ApiDiscoveryResultItem = ApiSearchResultItem & Pick<ApiItem, "short_description">;
+export type GuideResult = ApiDiscoveryResultItem & {
+  min_age?: number | null;
+  language_dependence?: number | null;
+  minimum_price_mxn?: string | number | null;
+  matched_style?: string | null;
+  matched_mood?: string | null;
+  matched_interaction?: string | null;
+};
 
 export function fetchPopularDiscoveryGames(signal: AbortSignal) {
   return fetchData<ApiRelatedItem[]>("/api/items/discovery/popular", signal);
 }
 
 export function fetchGuide(answers: GuideAnswers, signal: AbortSignal) {
-  return fetchData<ApiDiscoveryResultItem[]>(`/api/items/discovery/guide?${new URLSearchParams(answers)}`, signal);
+  return fetchData<GuideResult[]>(`/api/items/discovery/guide?${guideSearchParams(answers)}`, signal);
+}
+
+export function guideSearchParams(answers: GuideAnswers) {
+  return new URLSearchParams(Object.entries(answers).filter(([, value]) => value !== "any"));
 }
 export interface DiscoverySource {
   seed_id: number;

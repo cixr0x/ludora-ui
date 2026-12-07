@@ -206,38 +206,118 @@ test("popular game cards share seed selection and only load in the pickers", { t
   } finally { await browser.close(); await server.close(); }
 });
 
-test("Brújula recommends against the four chosen answers and edits the same answers after reload", { timeout: 40000 }, async () => {
+test("Partida a la medida keeps the five answers and lets people refine the results", { timeout: 40000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const synopsis = "Armen juntos un espectáculo de fuegos artificiales.";
+    const queries = [];
     await page.route("**/api/items/discovery/guide?**", route => {
       const q = Object.fromEntries(new URL(route.request().url()).searchParams);
-      assert.deepEqual(q, { players: "4", minutes: "45", complexity: "light", style: "cooperative" });
+      queries.push(q);
       return route.fulfill({ json: { data: [{
         id: 25, canonical_name: "Hanabi", short_description: synopsis, ...cardStats,
+        matched_style: "Juego cooperativo", matched_mood: "Construcción de patrones",
+        ...(q.age ? { min_age: 8, language_dependence: 1, minimum_price_mxn: "425", matched_interaction: "Selección abierta" } : {}),
       }] } });
     });
-    await page.goto(origin + "/search?tab=radar");
-    await page.getByRole("link", { name: /Brújula de mesa/ }).click();
-    await page.getByLabel("¿Cuántas personas van a jugar?").fill("04");
-    await page.getByLabel("¿Cuánto tiempo tienen?").selectOption("45");
-    await page.getByLabel("¿Qué complejidad prefieren?").selectOption("light");
-    await page.getByLabel("¿Cómo quieren jugar?").selectOption("cooperative");
-    await page.getByRole("button", { name: "Encontrar juegos" }).click();
+    const next = () => page.getByRole("button", { name: "Siguiente", exact: true }).click();
+    const find = () => page.getByRole("button", { name: "Encontrar juegos", exact: true }).click();
     const card = page.getByRole("link", { name: "Hanabi", exact: true });
+
+    await page.goto(origin + "/search?tab=radar");
+    await page.getByRole("link", { name: /^Partida a la medida/ }).click();
+    await expect(page.getByText("Pregunta 1 de 5", { exact: true })).toBeVisible();
+    await page.getByLabel("¿Cuántas personas van a jugar?").fill("04");
+    await page.getByLabel("¿Cuántas personas van a jugar?").press("Enter");
+    await expect(page.getByRole("heading", { name: "¿Cuánto tiempo tienen?", exact: true })).toBeFocused();
+    await page.getByLabel("¿Cuánto tiempo tienen?").selectOption("45");
+    await next();
+    await page.getByLabel("¿Qué tipo de estrategia y reglas prefieren?").selectOption("light");
+    await next();
+    await page.getByLabel("¿Cómo quieren jugar?").selectOption("cooperative");
+    await next();
+    await page.getByLabel("¿Qué ambiente buscan?").selectOption("calm");
+    await expect(page.getByRole("button", { name: "Añadir detalles opcionales", exact: true })).toBeVisible();
+    await find();
+    await expect(page.getByRole("heading", { name: "Juegos para tu mesa", exact: true })).toBeFocused();
+
+    const core = { players: "4", minutes: "45", complexity: "light", style: "cooperative", mood: "calm" };
     await expect(card).toHaveAttribute("href", "/game/25/hanabi");
     await expectSearchCardDetails(card, synopsis);
-    await expect(card.getByText("Admite 4 personas (2–5 jugadores) · Hasta 25 min · Complejidad 1.7/5 · Juego cooperativo")).toBeVisible();
+    await expect(card.getByText(/Admite 4 personas \(2–5 jugadores\) · Hasta 25 min · Complejidad 1\.7\/5 · Juego cooperativo/)).toBeVisible();
+    await expect(card.getByText(/Ambiente: Construcción de patrones/)).toBeVisible();
+    assert.deepEqual(queries.at(-1), core);
     await page.goBack();
-    await expect(page.getByLabel("¿Cuántas personas van a jugar?")).toHaveValue("4");
-    await expect(page.getByLabel("¿Cómo quieren jugar?")).toHaveValue("cooperative");
+    await expect(page.getByLabel("¿Qué ambiente buscan?")).toHaveValue("calm");
     await page.goForward();
+
+    await page.getByRole("link", { name: "Ajustar detalles opcionales", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Detalles opcionales", exact: true })).toBeFocused();
+    await page.getByLabel("Edad de la persona más joven, si juegan niñas o niños").fill("8");
+    await page.getByLabel("¿Cuánto texto en el juego está bien?", { exact: true }).selectOption("little");
+    await page.getByLabel("Presupuesto máximo en pesos mexicanos").fill("500");
+    await page.getByLabel("¿Cómo prefieren interactuar?", { exact: true }).selectOption("indirect");
+    await find();
+    await expect(card.getByText(/Edad recomendada: 8\+ · Sin texto necesario · Oferta desde \$425\.00 MXN · Interacción: Selección abierta/)).toBeVisible();
+    assert.deepEqual(queries.at(-1), { ...core, age: "8", reading: "little", budget: "500", interaction: "indirect" });
     await page.reload();
-    await page.getByRole("link", { name: "Cambiar respuestas" }).click();
+    await expect(card.getByText(/Oferta desde \$425\.00 MXN/)).toBeVisible();
+
+    await page.getByRole("link", { name: "Ajustar detalles opcionales", exact: true }).click();
+    await expect(page.getByLabel("Presupuesto máximo en pesos mexicanos")).toHaveValue("500");
+    await expect(page.getByLabel("¿Cuánto texto en el juego está bien?", { exact: true })).toHaveValue("little");
+    await page.getByRole("button", { name: "Omitir detalles", exact: true }).click();
+    await expect(card).toBeVisible();
+    assert.deepEqual(queries.at(-1), core);
+    await expect(card.getByText(/Oferta desde/)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Cambiar respuestas", exact: true }).click();
     await expect(page.getByLabel("¿Cuántas personas van a jugar?")).toHaveValue("4");
+    await next();
+    await expect(page.getByLabel("¿Cuánto tiempo tienen?")).toHaveValue("45");
+    await next();
+    await next();
     await expect(page.getByLabel("¿Cómo quieren jugar?")).toHaveValue("cooperative");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  } finally { await browser.close(); await server.close(); }
+});
+
+test("Partida a la medida opens legacy result links and skips group play for a solo game", { timeout: 40000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
+    const queries = [];
+    await page.route("**/api/items/discovery/guide?**", route => {
+      const q = Object.fromEntries(new URL(route.request().url()).searchParams);
+      queries.push(q);
+      return route.fulfill({ json: { data: [{
+        id: 3, canonical_name: "Isla", ...cardStats, min_players: 1,
+        matched_style: q.style === "negotiation" ? "Negociación" : null,
+      }] } });
+    });
+    const url = origin + "/search?tab=radar&tool=brujula&players=3&style=negotiation&ver=resultados";
+    await page.goto(url);
+    const card = page.getByRole("link", { name: "Isla", exact: true });
+    await expect(card.getByText(/Negociación/)).toBeVisible();
+    assert.deepEqual(queries.at(-1), { players: "3", style: "negotiation" });
+
+    await page.getByRole("link", { name: "Cambiar respuestas", exact: true }).click();
+    await page.getByLabel("¿Cuántas personas van a jugar?").fill("1");
+    const next = () => page.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await next();
+    await next();
+    await next();
+    await expect(page.getByText("Pregunta 4 de 4", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("¿Qué ambiente buscan?")).toBeVisible();
+    await expect(page.getByLabel("¿Cómo quieren jugar?")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Encontrar juegos", exact: true }).click();
+    await expect(card.getByText(/Admite 1 persona/)).toBeVisible();
+    await expect(card.getByText(/Negociación/)).toHaveCount(0);
+    assert.deepEqual(queries.at(-1), { players: "1" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   } finally { await browser.close(); await server.close(); }
 });
@@ -327,7 +407,7 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     await expect(homeCallout).toHaveAttribute("href", "/search?tab=radar");
     await homeCallout.click();
     await expect(page).toHaveURL(`${origin}/search?tab=radar`);
-    for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Brújula de mesa"]) {
+    for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Partida a la medida"]) {
       await expect(page.getByRole("main").getByRole("link", { name: tool })).toBeVisible();
     }
     await page.goBack();

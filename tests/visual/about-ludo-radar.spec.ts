@@ -25,7 +25,7 @@ test("the footer opens the Ludo Radar About page and its catalog and discovery l
 
   const hero = content.getByRole("region", { name: "¿Qué es Ludo Radar?" });
   const toolSummary = hero.getByRole("region", { name: "Herramientas para descubrir juegos" });
-  for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Brújula de mesa"]) {
+  for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Partida a la medida"]) {
     await expect(toolSummary.getByText(tool, { exact: true })).toBeVisible();
   }
   await expect(toolSummary.getByRole("link")).toHaveCount(0);
