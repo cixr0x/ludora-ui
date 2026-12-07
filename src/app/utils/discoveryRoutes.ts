@@ -1,6 +1,8 @@
 import type { DiscoveryMode } from "../api/catalog";
 
 export const RADAR_PATH = "/search?tab=radar";
+export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
+
 export function discoveryPath(mode: DiscoveryMode, ids: number[] = [], results = false): string {
   const params = new URLSearchParams({ tab: "radar", tool: mode === "mix" ? "mezcla" : "similares" });
   if (ids.length) params.set("ids", ids.join(","));

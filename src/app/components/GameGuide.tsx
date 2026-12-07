@@ -3,11 +3,10 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { fetchGuide, guideSearchParams, type GuideAnswers, type GuideResult } from "../api/catalog";
 import { mapApiItemToSearchResult } from "../data/catalog";
-import { RADAR_PATH } from "../utils/discoveryRoutes";
+import { GUIDE_PATH, RADAR_PATH } from "../utils/discoveryRoutes";
 import { formatStorePrice } from "../utils/priceFormat.js";
 import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
-export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
 const playerCounts = ["1", "2", "3", "4", "5", "6+"] as const;
 const durations = {
   any: "Sin límite de tiempo", "15": "Hasta 15 minutos", "30": "Hasta 30 minutos", "45": "Hasta 45 minutos",

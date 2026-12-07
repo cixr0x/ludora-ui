@@ -2,10 +2,11 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { SearchContextBar } from "../components/SearchContextBar";
-import { discoveryPath, RADAR_PATH } from "../utils/discoveryRoutes";
+import { RADAR_PATH } from "../utils/discoveryRoutes";
 import { GameDiscovery } from "../components/GameDiscovery";
-import { GameGuide, GUIDE_PATH } from "../components/GameGuide";
+import { GameGuide } from "../components/GameGuide";
 import { SiteHeader } from "../components/SiteHeader";
+import { discoveryTools } from "../data/discoveryTools";
 import { Search } from "./Search";
 
 function FreeTextSearch() {
@@ -59,38 +60,12 @@ export function Explore() {
 }
 
 function DiscoveryHub() {
-  const tools = [
-    {
-      to: RADAR_PATH + "&tool=palabras",
-      image: "/discovery-tools/palabras.webp",
-      name: "En tus palabras",
-      description: "Describe lo que se te antoja jugar.",
-    },
-    {
-      to: discoveryPath("similar"),
-      image: "/discovery-tools/similares.webp",
-      name: "Si te gustó…",
-      description: "Encuentra otro juego como tu favorito.",
-    },
-    {
-      to: discoveryPath("mix"),
-      image: "/discovery-tools/mezcladora.webp",
-      name: "La Mezcladora",
-      description: "Combina las mecánicas de dos o tres juegos.",
-    },
-    {
-      to: GUIDE_PATH,
-      image: "/discovery-tools/brujula.webp",
-      name: "Partida a la medida",
-      description: "Guiamos tu busqueda a traves de algunas preguntas",
-    },
-  ];
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Ludo Radar</h1>
       <h2 className="sr-only text-lg text-neutral-300 sm:not-sr-only sm:mt-5">Te brindamos varias herramientas para que encuentres tu juego ideal.</h2>
       <ul className="mt-2 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3">
-        {tools.map(({ to, image, name, description }) => (
+        {discoveryTools.map(({ to, image, name, description }) => (
           <li key={to}>
             <Link
               to={to}

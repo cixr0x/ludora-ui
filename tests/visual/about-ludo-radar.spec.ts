@@ -25,10 +25,24 @@ test("the footer opens the Ludo Radar About page and its catalog and discovery l
 
   const hero = content.getByRole("region", { name: "¿Qué es Ludo Radar?" });
   const toolSummary = hero.getByRole("region", { name: "Herramientas para descubrir juegos" });
-  for (const tool of ["En tus palabras", "Si te gustó…", "La Mezcladora", "Partida a la medida"]) {
-    await expect(toolSummary.getByText(tool, { exact: true })).toBeVisible();
+  const tools = [
+    { name: "En tus palabras", slug: "palabras" },
+    { name: "Si te gustó…", slug: "similares" },
+    { name: "La Mezcladora", slug: "mezcla" },
+    { name: "Partida a la medida", slug: "brujula" },
+  ];
+  const synopsis = "Guiamos tu búsqueda a través de algunas preguntas.";
+  await expect(toolSummary.getByRole("link")).toHaveCount(tools.length);
+  await expect(toolSummary.getByText(synopsis, { exact: true })).toBeVisible();
+  for (const { name, slug } of tools) {
+    const toolLink = toolSummary.getByRole("link", { name: new RegExp(`^${name}`) });
+    const path = `/search?tab=radar&tool=${slug}`;
+    await expect(toolLink).toHaveAttribute("href", path);
+    await toolLink.press("Enter");
+    await expect(page).toHaveURL(path);
+    await expect(content.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    await page.goBack();
   }
-  await expect(toolSummary.getByRole("link")).toHaveCount(0);
 
   const catalogLink = hero.getByRole("link", { name: "Explorar catálogo" });
   const discoveryLink = hero.getByRole("link", { name: "Probar el descubridor" });
@@ -51,6 +65,7 @@ test("the footer opens the Ludo Radar About page and its catalog and discovery l
   await discoveryLink.click();
   await expect(page).toHaveURL(/\/search\?tab=radar$/);
   await expect(page.getByRole("link", { name: /^En tus palabras/ })).toBeVisible();
+  await expect(content.getByText(synopsis, { exact: true })).toBeVisible();
 });
 
 test("the About page shows fixed coverage figures without requesting the homepage feed", async ({ page }) => {

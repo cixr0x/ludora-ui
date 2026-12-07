@@ -2,14 +2,8 @@ import { ArrowLeft, ArrowRight, CirclePlay, Compass, Search, SlidersHorizontal }
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { SiteHeader } from "../components/SiteHeader";
+import { discoveryTools } from "../data/discoveryTools";
 import { RADAR_PATH } from "../utils/discoveryRoutes";
-
-const discoveryTools = [
-  { name: "En tus palabras", description: "Describe lo que se te antoja jugar." },
-  { name: "Si te gustó…", description: "Encuentra otro juego como tu favorito." },
-  { name: "La Mezcladora", description: "Combina las mecánicas de dos o tres juegos." },
-  { name: "Partida a la medida", description: "Cuéntanos cómo será tu partida y descubre juegos para la ocasión." },
-];
 
 const guideSteps = [
   {
@@ -80,14 +74,19 @@ export function AboutLudoRadar() {
               <Search aria-hidden="true" className="size-4 shrink-0" />
               Herramientas para descubrir juegos
             </h2>
-            <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
-              {discoveryTools.map(({ name, description }) => (
-                <div key={name}>
-                  <dt className="text-sm font-semibold text-white">{name}</dt>
-                  <dd className="mt-1 text-sm leading-5 text-neutral-300">{description}</dd>
-                </div>
+            <ul className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
+              {discoveryTools.map(({ to, name, description }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
+                  >
+                    <span className="block text-sm font-semibold text-white underline decoration-fuchsia-300/60 underline-offset-2">{name}</span>
+                    <span className="mt-1 block text-sm leading-5 text-neutral-300">{description}</span>
+                  </Link>
+                </li>
               ))}
-            </dl>
+            </ul>
           </section>
 
           <div className="flex flex-wrap gap-3 lg:col-span-2">
