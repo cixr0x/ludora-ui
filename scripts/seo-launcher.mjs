@@ -43,6 +43,10 @@ export async function installTools(config, directory, expectedManifestHash) {
 export async function launcher(args, config = productionConfig()) {
   const [command, first, second, third] = args;
   if (command === "prepare") return prepareDeployment(config, { id: first, uiSha: second, serviceSha: third });
+  if (command === "prepare-reuse-published-catalog") {
+    if (args.length !== 4) throw new Error("Catalog reuse preparation requires ID UI_SHA SERVICE_SHA");
+    return prepareDeployment(config, { id: first, uiSha: second, serviceSha: third, reusePublishedCatalog: true });
+  }
   if (command === "stage") return stageDeployment(config, { id: first, stageId: second });
   if (command === "finalize") return finalizeDeployment(config, { id: first, stageId: second });
   if (command === "rollback-legacy") return rollbackLegacy(config, { id: first, stageId: second });
@@ -90,7 +94,7 @@ export async function launcher(args, config = productionConfig()) {
     await run("sudo", ["-n", "systemctl", "enable", "--now", "ludoradar-seo-refresh.timer"]);
     return { status: "timer-enabled", selected, dailyRun: first };
   });
-  throw new Error("Usage: seo-launcher.mjs prepare ID UI_SHA SERVICE_SHA | stage ID STAGE_ID | finalize ID STAGE_ID | refresh RUN_ID | status | rollback GENERATION_ID | rollback-legacy ID STAGE_ID | enable-timer RUN_ID UI_SHA | install-tools DIRECTORY MANIFEST_SHA256 | install-units");
+  throw new Error("Usage: seo-launcher.mjs prepare ID UI_SHA SERVICE_SHA | prepare-reuse-published-catalog ID UI_SHA SERVICE_SHA | stage ID STAGE_ID | finalize ID STAGE_ID | refresh RUN_ID | status | rollback GENERATION_ID | rollback-legacy ID STAGE_ID | enable-timer RUN_ID UI_SHA | install-tools DIRECTORY MANIFEST_SHA256 | install-units");
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

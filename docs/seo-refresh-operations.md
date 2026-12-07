@@ -47,6 +47,12 @@ The three phases acquire and release the real lock independently:
 
 Compilation and finalization are outside the cold worker's time/memory measurement. Neither the stage nor daily launcher imports Vite or mutable checkout modules before locking. Ordinary `npm run build` still emits nonindexable output; `npm run build:indexable` still compiles and publishes indexable output using its original combined command. Use the three-phase procedure for the production capacity gate.
 
+### Reuse a published catalog for an About and discovery release
+
+For a reviewed About or discovery update within the source allowlist, install the updated stable tools and add `-ReusePublishedCatalog` to the `Prepare` command above. Confirm `prepared.json` records `reusePublishedCatalog: true` and the expected selected generation before running the same `Stage` and `Finalize` commands. Cold staging remains the default.
+
+The opt-in stage verifies the selected managed generation, keeps its catalog and publication dates, renders About, and updates the compiled entry references in the retained HTML. It makes no catalog request. Verify the `generated` receipt reports `reusePublishedCatalog: true`, `rendered: 1` and `fetchMs: 0` alongside the normal resource evidence. Changes to the selected base, site policy, Nginx snippet, or template outside the entry references disallow reuse. If daily refresh selects a different base after preparation, use a new deployment ID and prepare again.
+
 ### Update stable tools only
 
 For a launcher or unit change that works with the selected retained worker, run `./ops/seo/Deploy-LudoraSeo.ps1 -Action InstallTools -UiSha <tool-source SHA>` from the clean checkout at that committed SHA. This installs the stable tools and reloads systemd without rebuilding the retained UI. Run `Refresh` to verify the updated service. If you need to enable the timer, pass the selected UI SHA from `Status` (`selected.uiSha`) to `EnableTimer -UiSha` and the successful refresh UUID to `-RunId`.

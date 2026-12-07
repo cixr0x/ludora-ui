@@ -14,6 +14,7 @@ import { checkedDirectory } from "./seo/paths.mjs";
 import { processEvidence } from "./seo/process.mjs";
 import { refreshCurrentGeneration } from "./seo/current.mjs";
 import { createDocumentScan } from "./seo/documentScan.mjs";
+import { readPublishedCatalog } from "./seo/reuse-catalog.mjs";
 export { refreshCurrentGeneration } from "./seo/current.mjs";
 
 export async function refreshSeo(config) {
@@ -22,6 +23,15 @@ export async function refreshSeo(config) {
 }
 
 export async function generateSeoStage(config) {
+  return stageGeneration(config);
+}
+
+export async function generateSeoStageFromPublishedCatalog(config) {
+  if (!config.expectedCatalog) throw new Error("Catalog reuse requires verified preparation");
+  return stageGeneration(config, config.expectedCatalog);
+}
+
+async function stageGeneration(config, expectedCatalog) {
   requireLease(config.lease, config.lockPath);
   const pending = join(resolve(config.stateDirectory), "pending-deployments");
   const stageDirectory = resolve(config.stageDirectory);
@@ -29,10 +39,10 @@ export async function generateSeoStage(config) {
   if (!within || within.startsWith("..") || isAbsolute(within)) throw new Error("Stage must stay within pending deployments");
   await checkedDirectory(config.stateDirectory, ["pending-deployments", ...within.split(sep).slice(0, -1)], { create: true });
   try { await lstat(stageDirectory); throw new Error("Stage already exists"); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  return executeGeneration({ ...config, stageDirectory, publish: false });
+  return executeGeneration({ ...config, stageDirectory, publish: false }, expectedCatalog);
 }
 
-async function executeGeneration(config) {
+async function executeGeneration(config, expectedCatalog) {
   const { runtimeDirectory, stateDirectory, livePath, lockPath, lease, apiOrigin, fetchImpl = fetch,
     now = () => new Date().toISOString(), log = value => process.stdout.write(`${JSON.stringify(value)}\n`), deadlineMs = 890000,
     publish, reusePages = true } = config;
@@ -64,55 +74,77 @@ async function executeGeneration(config) {
     const renderer = await import(/* @vite-ignore */ pathToFileURL(join(runtimeDirectory, "entry-server.mjs")).href);
     const previous = await readLiveGeneration(livePath);
     const baseIdentity = publish ? undefined : await captureBaseIdentity(livePath, checkDeadline);
-    const sourceStart = performance.now();
-    phase("fetch", "started");
-    const homepageUrl = `${apiOrigin.replace(/\/+$/, "")}/api/front-page`;
-    const homepageResponse = await fetchImpl(homepageUrl, { signal: controller.signal });
-    if (!homepageResponse.ok) throw new Error(`Homepage prerender request failed with ${homepageResponse.status}`);
-    const featuredGames = selectFeaturedGames((await homepageResponse.json())?.data);
-    exported = await fetchSeoExport({ apiOrigin, fetchImpl, spoolParent: join(stateDirectory, "work"), signal: controller.signal,
-      onProgress: counts => { checkDeadline(); log({ status: "fetching", generationId, ...counts }); } });
-    const fetchMs = Math.round(performance.now() - sourceStart);
-    phase("fetch", "complete", { fetchMs, ...exported.stats });
-    const ids = new Set(exported.items.map(item => item.id));
-    for (const featured of featuredGames) if (!ids.has(featured.id)) throw new Error(`Homepage references missing export item ${featured.id}`);
+    let retainedCatalog, featuredGames, fetchMs = 0;
+    if (expectedCatalog) {
+      phase("reuse-catalog", "started");
+      retainedCatalog = await readPublishedCatalog({ stateDirectory, base: baseIdentity, expected: expectedCatalog, release, template, check: checkDeadline });
+      phase("reuse-catalog", "complete");
+    } else {
+      const sourceStart = performance.now();
+      phase("fetch", "started");
+      const homepageUrl = `${apiOrigin.replace(/\/+$/, "")}/api/front-page`;
+      const homepageResponse = await fetchImpl(homepageUrl, { signal: controller.signal });
+      if (!homepageResponse.ok) throw new Error(`Homepage prerender request failed with ${homepageResponse.status}`);
+      featuredGames = selectFeaturedGames((await homepageResponse.json())?.data);
+      exported = await fetchSeoExport({ apiOrigin, fetchImpl, spoolParent: join(stateDirectory, "work"), signal: controller.signal,
+        onProgress: counts => { checkDeadline(); log({ status: "fetching", generationId, ...counts }); } });
+      fetchMs = Math.round(performance.now() - sourceStart);
+      phase("fetch", "complete", { fetchMs, ...exported.stats });
+      const ids = new Set(exported.items.map(item => item.id));
+      for (const featured of featuredGames) if (!ids.has(featured.id)) throw new Error(`Homepage references missing export item ${featured.id}`);
+    }
     checkDeadline();
     const renderStart = performance.now();
     phase("render", "started");
-    const catalogIndex = buildCatalogIndex(exported.items);
-    const catalogMs = Math.round(performance.now() - renderStart);
+    const catalogIndex = exported ? buildCatalogIndex(exported.items) : null;
+    const catalogMs = catalogIndex ? Math.round(performance.now() - renderStart) : 0;
     const publishedAt = now();
     const about = renderer.renderAboutDocument({ template, siteUrl: release.siteUrl });
     if (about.canonicalPath !== ABOUT_PAGE_METADATA.canonicalPath) throw new Error("About renderer changed canonical path");
-    const candidates = [{ canonicalPath: "/", fingerprint: contentFingerprint({ featuredGames,
-      siteUrl: release.siteUrl, indexingEnabled: release.indexingEnabled }) }];
-    candidates.push({ canonicalPath: about.canonicalPath, fingerprint: contentFingerprint({ document: about.document }) });
-    for (const summary of exported.items) {
-      checkDeadline();
-      const item = await exported.readItem(summary.id);
-      candidates.push({ canonicalPath: item.canonical_path, itemId: summary.id,
-        fingerprint: contentFingerprint({ item, siteUrl: release.siteUrl, indexingEnabled: release.indexingEnabled }) });
-    }
-    for (const descriptor of catalogPageDescriptors(catalogIndex)) {
-      checkDeadline();
-      const model = { ...catalogPageModel(catalogIndex, descriptor), indexingEnabled: release.indexingEnabled };
-      candidates.push({ canonicalPath: model.canonicalPath, descriptor,
-        fingerprint: contentFingerprint({ model, siteUrl: release.siteUrl }) });
+    const aboutPage = { canonicalPath: about.canonicalPath, fingerprint: contentFingerprint({ document: about.document }) };
+    let candidates, reconciliation;
+    if (retainedCatalog) {
+      const { pages } = previous.manifest;
+      const oldAbout = pages[about.canonicalPath];
+      if (!oldAbout) throw new Error("Selected catalog is missing its canonical About page");
+      const previousAbout = await readFile(join(previous.publicDirectory, canonicalFile(about.canonicalPath)), "utf8");
+      const lastmod = retainedCatalog.rebind(previousAbout) === about.document ? oldAbout.lastmod : publishedAt;
+      candidates = Object.keys(pages).map(canonicalPath => ({ canonicalPath }));
+      reconciliation = { manifest: { ...previous.manifest, uiSha: release.uiSha, publishedAt, pages: {
+        ...pages, [about.canonicalPath]: { ...aboutPage, lastmod },
+      } }, changedPaths: [about.canonicalPath], removedPaths: [] };
+    } else {
+      candidates = [{ canonicalPath: "/", fingerprint: contentFingerprint({ featuredGames,
+        siteUrl: release.siteUrl, indexingEnabled: release.indexingEnabled }) }, aboutPage];
+      for (const summary of exported.items) {
+        checkDeadline();
+        const item = await exported.readItem(summary.id);
+        candidates.push({ canonicalPath: item.canonical_path, itemId: summary.id,
+          fingerprint: contentFingerprint({ item, siteUrl: release.siteUrl, indexingEnabled: release.indexingEnabled }) });
+      }
+      for (const descriptor of catalogPageDescriptors(catalogIndex)) {
+        checkDeadline();
+        const model = { ...catalogPageModel(catalogIndex, descriptor), indexingEnabled: release.indexingEnabled };
+        candidates.push({ canonicalPath: model.canonicalPath, descriptor,
+          fingerprint: contentFingerprint({ model, siteUrl: release.siteUrl }) });
+      }
+      reconciliation = reconcilePages({ previous: previous?.manifest, candidates, publishedAt, uiSha: release.uiSha });
     }
     const prepareMs = Math.round(performance.now() - renderStart);
     phase("render", "prepared", { catalogMs, prepareMs, totalPages: candidates.length });
-    const reconciliation = reconcilePages({ previous: previous?.manifest, candidates, publishedAt, uiSha: release.uiSha });
     const { manifest, removedPaths } = reconciliation;
-    const changedPaths = reusePages ? reconciliation.changedPaths : candidates.map(page => page.canonicalPath);
+    const changedPaths = reusePages || retainedCatalog ? reconciliation.changedPaths : candidates.map(page => page.canonicalPath);
     manifest.generationId = generationId;
     manifest.runtimeDirectory = resolve(runtimeDirectory);
     manifest.previousRuntimeDirectory = previous?.manifest?.runtimeDirectory !== resolve(runtimeDirectory)
       ? previous?.manifest?.runtimeDirectory ?? null : previous?.manifest?.previousRuntimeDirectory ?? null;
-    manifest.source = { ...exported.stats, maxId: exported.maxId };
+    if (exported) manifest.source = { ...exported.stats, maxId: exported.maxId };
     stageDirectory = config.stageDirectory ?? join(stateDirectory, "generations", generationId);
     const publicDirectory = join(stageDirectory, "public");
     await cp(join(runtimeDirectory, "static"), publicDirectory, { recursive: true });
-    const previousAssets = manifest.previousRuntimeDirectory ? join(manifest.previousRuntimeDirectory, "static", "assets")
+    const previousAssets = retainedCatalog
+      ? join(previous.publicDirectory, "assets")
+      : manifest.previousRuntimeDirectory ? join(manifest.previousRuntimeDirectory, "static", "assets")
       : previous?.publicDirectory ? join(previous.publicDirectory, "assets") : null;
     if (previousAssets) {
       try { await cp(previousAssets, join(publicDirectory, "assets"), { recursive: true, force: false, errorOnExist: false }); }
@@ -131,7 +163,9 @@ async function executeGeneration(config) {
       const output = join(publicDirectory, file);
       await mkdir(dirname(output), { recursive: true });
       if (!changed.has(candidate.canonicalPath) && previous?.publicDirectory) {
-        await copyFile(join(previous.publicDirectory, file), output);
+        const previousFile = join(previous.publicDirectory, file);
+        if (retainedCatalog) await writeFile(output, retainedCatalog.rebind(await readFile(previousFile, "utf8")));
+        else await copyFile(previousFile, output);
       } else {
         let document;
         const pagePublishedAt = manifest.pages[candidate.canonicalPath].lastmod;
@@ -164,7 +198,7 @@ async function executeGeneration(config) {
     await writeFile(join(publicDirectory, "sitemap.xml"), sitemapDocument({
       pages: release.indexingEnabled ? Object.values(manifest.pages) : [], siteUrl: release.siteUrl,
     }));
-    const routes = { version: 1, generationId,
+    const routes = retainedCatalog ? { ...retainedCatalog.routes, generationId } : { version: 1, generationId,
       games: Object.fromEntries(exported.items.map(item => [item.id, item.canonicalPath])),
       catalogPageCount: Math.max(1, Math.ceil(exported.items.length / CATALOG_PAGE_SIZE)),
       categories: Object.fromEntries([...catalogIndex.categories.values()].map(category => [category.id,
@@ -183,7 +217,10 @@ async function executeGeneration(config) {
     }
     if (expectedFiles.size) throw new Error(`Missing generation file: ${expectedFiles.values().next().value}`);
     for (const file of assetReferences) if (!Object.hasOwn(files, file)) throw new Error(`Rendered document references a missing asset: ${file}`);
-    await writeJsonAtomic(join(stageDirectory, "validation.json"), { version: 1, complete: exported.complete,
+    for (const [file, hash] of Object.entries(retainedCatalog?.assetHashes ?? {})) {
+      if (files[file] !== hash) throw new Error("Retained catalog asset changed: " + file);
+    }
+    await writeJsonAtomic(join(stageDirectory, "validation.json"), { version: 1, complete: retainedCatalog ? true : exported.complete,
       manifestHash: await fileHash(join(stageDirectory, "manifest.json")), routesHash: await fileHash(join(stageDirectory, "routes.json")), files });
     checkDeadline();
     phase("validation", "complete", { files: Object.keys(files).length });
@@ -195,7 +232,8 @@ async function executeGeneration(config) {
         previousLiveDirectory: publication.previousLiveDirectory, lockPath, lease });
     }
     result = { status: publish ? "complete" : "generated", publicationCompleted: published,
-      uiSha: release.uiSha, publishedAt, generationId, stageDirectory, baseIdentity, source: exported.stats,
+      uiSha: release.uiSha, publishedAt, generationId, stageDirectory, baseIdentity, source: exported?.stats ?? manifest.source,
+      ...(retainedCatalog && { reusePublishedCatalog: true }),
       rendered: changedPaths.length, reused: candidates.length - changedPaths.length, removed: removedPaths.length,
       fetchMs, catalogMs, prepareMs, graphMs, renderMs: Math.round(performance.now() - renderStart), durationMs: Math.round(performance.now() - started),
       peakRssBytes: process.resourceUsage().maxRSS * 1024, process: await processEvidence(lease), pruned, previousLiveDirectory: publication?.previousLiveDirectory };

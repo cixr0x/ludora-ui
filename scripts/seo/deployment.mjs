@@ -6,8 +6,18 @@ import { pathToFileURL } from "node:url";
 import { captureBaseIdentity, directoryHash, runtimeIdentity, sameBase } from "./base.mjs";
 import { checkedDirectory, uuid } from "./paths.mjs";
 import { fileHash, readVerifiedRuntime, requireLease, withGenerationLock, verifyGeneration, publishGeneration, pruneManagedState, writeJsonAtomic } from "./publish.mjs";
+import { capturePublishedCatalog } from "./reuse-catalog.mjs";
 
 const STAGE_DEADLINE_MS = 1_440_000;
+const discoverySources = new Set([
+  "src/app/pages/AboutLudoRadar.tsx", "src/app/pages/Explore.tsx", "src/app/data/discoveryTools.ts",
+  "src/app/components/GameGuide.tsx", "src/app/utils/discoveryRoutes.ts",
+]);
+const catalogReuseSupportFiles = new Set([
+  "docs/seo-refresh-operations.md", "ops/seo/Deploy-LudoraSeo.ps1", "scripts/seo-launcher.mjs",
+  "scripts/refresh-seo.mjs", "scripts/seo/deployment.mjs", "scripts/seo/reuse-catalog.mjs",
+  "src/app/utils/seoDeployment.test.mjs", "tests/visual/about-ludo-radar.spec.ts",
+]);
 
 const requiredSha = value => { if (!/^[a-f0-9]{40}$/.test(value ?? "")) throw new Error("A full commit SHA is required"); return value; };
 const readJson = async path => {
@@ -19,13 +29,23 @@ const optionalJson = async path => {
 };
 const immutable = (path, data) => writeFile(path, JSON.stringify(data, null, 2), { flag: "wx", mode: 0o644 });
 const paths = config => Object.fromEntries(["projectRoot", "serviceRoot", "stateDirectory", "livePath", "lockPath", "nginxPath"].map(key => [key, resolve(config[key])]));
-export function run(command, args, cwd) {
+export function run(command, args, cwd, { raw = false } = {}) {
   return new Promise((accept, reject) => {
     const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "inherit"] });
-    let output = "";
-    child.stdout.on("data", chunk => { output += chunk; if (output.length > 1024 * 1024) output = output.slice(-1024 * 1024); });
+    let output = "", truncated = false;
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", chunk => {
+      output += chunk;
+      if (output.length <= 1024 * 1024) return;
+      truncated = true;
+      output = output.slice(-1024 * 1024);
+    });
     child.once("error", reject);
-    child.once("exit", code => code === 0 ? accept(output.trim()) : reject(new Error(`${command} exited ${code}`)));
+    child.once("close", code => {
+      if (code !== 0) reject(new Error(`${command} exited ${code}`));
+      else if (raw && truncated) reject(new Error(`${command} output exceeds the verification limit`));
+      else accept(raw ? output : output.trim());
+    });
   });
 }
 
@@ -44,6 +64,23 @@ export const gitSource = {
     await run("git", ["checkout", "--detach", requiredSha(requested.uiSha)], config.projectRoot);
     await this.verify(config, requested);
     await run(process.platform === "win32" ? "npm.cmd" : "npm", ["ci", "--no-audit", "--no-fund"], config.projectRoot);
+  },
+  async verifyCatalogReuse(config, base, candidate) {
+    requiredSha(base); requiredSha(candidate);
+    await run("git", ["merge-base", "--is-ancestor", base, candidate], config.projectRoot);
+    const changes = (await run("git", ["diff", "--name-only", "--no-renames", "-z", base, candidate, "--"],
+      config.projectRoot, { raw: true })).split("\0").filter(Boolean);
+    const incompatible = changes.find(path => !discoverySources.has(path) && !catalogReuseSupportFiles.has(path));
+    if (incompatible || !changes.some(path => discoverySources.has(path))) {
+      throw new Error("Catalog reuse requires an About/discovery-only UI release" + (incompatible ? ": " + incompatible : ""));
+    }
+    const routes = "src/app/utils/discoveryRoutes.ts";
+    if (changes.includes(routes)) {
+      // RADAR_PATH is also rendered on the homepage, so only moving GUIDE_PATH here is compatible.
+      const readSharedRoutes = async sha => (await run("git", ["show", sha + ":" + routes], config.projectRoot))
+        .split(/\r?\n/).filter(line => line.trim() && line !== 'export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";').join("\n");
+      if (await readSharedRoutes(base) !== await readSharedRoutes(candidate)) throw new Error("Catalog reuse requires unchanged shared discovery routes");
+    }
   }
 };
 
@@ -54,6 +91,13 @@ async function preparedRecord(config, id, deps, check) {
   const directory = await pending(config, id);
   const receipt = await readJson(join(directory, "prepared.json"));
   if (receipt.version !== 1 || receipt.id !== id || !sameBase(receipt.paths, paths(config))) throw new Error("Preparation receipt does not match deployment paths");
+  const request = await readJson(join(directory, "request.json"));
+  if (request.version !== 1 || request.id !== id || request.uiSha !== receipt.uiSha || request.serviceSha !== receipt.serviceSha ||
+      request.reusePublishedCatalog !== receipt.reusePublishedCatalog || !sameBase(request.paths, receipt.paths)) {
+    throw new Error("Preparation receipt does not match the request");
+  }
+  if ((receipt.reusePublishedCatalog !== undefined && typeof receipt.reusePublishedCatalog !== "boolean") ||
+      (receipt.reusePublishedCatalog === true) !== Boolean(receipt.preparedCatalog)) throw new Error("Invalid catalog-reuse preparation receipt");
   requiredSha(receipt.uiSha); requiredSha(receipt.serviceSha);
   await (deps.source ?? gitSource).verify(config, receipt); check();
   const runtime = await checkedDirectory(directory, ["runtime"]);
@@ -65,6 +109,7 @@ async function preparedRecord(config, id, deps, check) {
 
 export async function prepareDeployment(config, requested, deps = {}) {
   uuid(requested.id); requiredSha(requested.uiSha); requiredSha(requested.serviceSha);
+  if (requested.reusePublishedCatalog !== undefined && typeof requested.reusePublishedCatalog !== "boolean") throw new Error("Invalid catalog-reuse request");
   return withGenerationLock(config.lockPath, async lease => {
     const check = () => requireLease(lease, config.lockPath);
     const directory = await pending(config, requested.id, true);
@@ -74,6 +119,12 @@ export async function prepareDeployment(config, requested, deps = {}) {
       const source = deps.source ?? gitSource;
       await source.prepare(config, requested); check();
       const base = await captureBaseIdentity(config.livePath, check);
+      let preparedCatalog;
+      if (requested.reusePublishedCatalog) {
+        preparedCatalog = await capturePublishedCatalog(config.stateDirectory, base);
+        await source.verifyCatalogReuse(config, base.uiSha, requested.uiSha);
+        check();
+      }
       const compile = deps.compile ?? (await import(/* @vite-ignore */ pathToFileURL(join(config.projectRoot, "scripts/seo/compile.mjs")).href)).compileRuntime;
       const runtime = join(directory, "runtime");
       await compile({ projectRoot: config.projectRoot, outputDirectory: runtime, expectedUiSha: requested.uiSha,
@@ -83,8 +134,10 @@ export async function prepareDeployment(config, requested, deps = {}) {
       if (release.uiSha !== requested.uiSha || !release.indexingEnabled) throw new Error("Compiled release identity mismatch");
       await copyFile(join(config.serviceRoot, "ops/nginx/ludora-app.conf"), join(directory, "nginx.conf"));
       const receipt = { version: 1, ...requested, paths: paths(config), preparedAt: new Date().toISOString(),
+        preparedCatalog,
         preparedRuntime: runtimeIdentity(base), runtimeHash: await directoryHash(runtime, check),
         nginxHash: await fileHash(join(directory, "nginx.conf")), previousNginxHash: await fileHash(config.nginxPath) };
+      if (preparedCatalog && receipt.nginxHash !== receipt.previousNginxHash) throw new Error("Catalog reuse requires unchanged Nginx routing");
       check(); await immutable(join(directory, "prepared.json"), receipt);
       return { status: "prepared", pendingDirectory: directory, ...receipt };
     } catch (error) {
@@ -99,15 +152,22 @@ export async function stageDeployment(config, { id, stageId }, deps = {}) {
   return withGenerationLock(config.lockPath, async lease => {
     const started = performance.now(), check = () => requireLease(lease, config.lockPath);
     const prepared = await preparedRecord(config, id, deps, check);
-    if (!sameBase(runtimeIdentity(await captureBaseIdentity(config.livePath, check)), prepared.receipt.preparedRuntime)) return { status: "superseded", reason: "selected-runtime-changed" };
+    const base = await captureBaseIdentity(config.livePath, check);
+    if (!sameBase(runtimeIdentity(base), prepared.receipt.preparedRuntime)) return { status: "superseded", reason: "selected-runtime-changed" };
+    const expectedCatalog = prepared.receipt.preparedCatalog;
+    if (expectedCatalog && !sameBase(base, expectedCatalog.identity)) return { status: "superseded", reason: "selected-generation-changed" };
     const attemptDirectory = await checkedDirectory(prepared.directory, ["stages", stageId], { create: true });
     await immutable(join(attemptDirectory, "request.json"), { version: 1, id, stageId, preparedHash: prepared.preparedHash });
     try {
       const runtimeWorker = await (deps.loadWorker ?? (directory => import(/* @vite-ignore */ pathToFileURL(join(directory, "refresh-worker.mjs")).href)))(prepared.runtime);
       check();
-      const result = await runtimeWorker.generateSeoStage({ ...config, runtimeDirectory: prepared.runtime,
+      const generate = expectedCatalog ? runtimeWorker.generateSeoStageFromPublishedCatalog : runtimeWorker.generateSeoStage;
+      if (typeof generate !== "function") throw new Error("Retained worker does not support the prepared stage mode");
+      const result = await generate({ ...config, runtimeDirectory: prepared.runtime, expectedCatalog,
         stageDirectory: join(attemptDirectory, "generation"), statusPath: join(attemptDirectory, "status.json"),
         reusePages: false, lease, deadlineMs: STAGE_DEADLINE_MS - (performance.now() - started) });
+      if (expectedCatalog && (result.reusePublishedCatalog !== true || result.rendered !== 1 || result.fetchMs !== 0 ||
+          !sameBase(result.baseIdentity, expectedCatalog.identity))) throw new Error("Catalog-reuse stage did not match preparation");
       check(); await (deps.source ?? gitSource).verify(config, prepared.receipt);
       if (performance.now() - started >= STAGE_DEADLINE_MS) throw new Error("Stage deadline exceeded");
       const processInfo = deps.processEvidence ? deps.processEvidence() : result.process;
@@ -219,10 +279,15 @@ export async function finalizeDeployment(config, { id, stageId }, deps = {}) {
       if (generated.version !== 1 || generated.id !== id || generated.stageId !== stageId || generated.status !== "generated" ||
           generated.publicationCompleted !== false || generated.uiSha !== prepared.receipt.uiSha || generated.preparedHash !== prepared.preparedHash ||
           generated.stageDirectory !== generationDirectory || await fileHash(join(generationDirectory, "validation.json")) !== generated.validationHash) throw new Error("Generated receipt integrity mismatch");
+      const expectedCatalog = prepared.receipt.preparedCatalog;
+      if (expectedCatalog && (generated.reusePublishedCatalog !== true || generated.rendered !== 1 || generated.fetchMs !== 0 ||
+          !sameBase(generated.baseIdentity, expectedCatalog.identity))) throw new Error("Catalog-reuse receipt does not match preparation");
       uuid(generated.generationId);
       const resource = await readResourceGate(join(attempt, "cgroup.metrics"), generated);
       await (deps.serviceGate ?? verifyServiceExit)(`ludoradar-seo-stage@${id}.${stageId}.service`); check();
-      if (!sameBase(await captureBaseIdentity(config.livePath, check), generated.baseIdentity)) {
+      const base = await captureBaseIdentity(config.livePath, check);
+      if (!sameBase(base, generated.baseIdentity) ||
+          (expectedCatalog && !sameBase(await capturePublishedCatalog(config.stateDirectory, base), expectedCatalog))) {
         const result = { status: "superseded", reason: "selected-generation-changed", publicationCompleted, runtimeDirectory, generationDirectory };
         await writeJsonAtomic(join(attempt, "finalize-status.json"), result); return result;
       }

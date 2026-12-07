@@ -6,9 +6,11 @@ param(
     [ValidatePattern('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$DeploymentId,
     [ValidatePattern('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$StageId,
     [ValidatePattern('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$RunId,
-    [ValidatePattern('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$GenerationId
+    [ValidatePattern('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')][string]$GenerationId,
+    [switch]$ReusePublishedCatalog
 )
 $ErrorActionPreference = 'Stop'
+if ($ReusePublishedCatalog -and $Action -ne 'Prepare') { throw '-ReusePublishedCatalog applies only to Prepare.' }
 $taskProjectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $launcher = '/usr/bin/node /var/lib/ludoradar-seo/bin/seo-launcher.mjs'
 function Invoke-Remote([string]$Command) {
@@ -55,7 +57,8 @@ $launcher install-units
     }
     'Prepare' {
         Require-Value 'UiSha' $UiSha; Require-Value 'ServiceSha' $ServiceSha; Require-Value 'DeploymentId' $DeploymentId
-        Invoke-Remote "$launcher prepare $DeploymentId $UiSha $ServiceSha"
+        $prepareCommand = if ($ReusePublishedCatalog) { 'prepare-reuse-published-catalog' } else { 'prepare' }
+        Invoke-Remote "$launcher $prepareCommand $DeploymentId $UiSha $ServiceSha"
     }
     'Stage' {
         Require-Value 'DeploymentId' $DeploymentId; Require-Value 'StageId' $StageId

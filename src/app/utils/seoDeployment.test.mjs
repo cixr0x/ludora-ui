@@ -8,18 +8,25 @@ import { withGenerationLock, fileHash } from "../../../scripts/seo/publish.mjs";
 import * as deployment from "../../../scripts/seo/deployment.mjs";
 
 const sha = "a".repeat(40);
+const nextSha = "b".repeat(40);
 const item = { id: 1, canonical_name: "Game", canonical_path: "/game/1/game", categories: [], mechanics: [],
   families: [], designers: [], publishers: [], parent_items: [], related_items: [], expansion_items: [], offers: [] };
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "ludoradar-deploy-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const stateDirectory = join(root, "state"), runtimeDirectory = join(root, "runtime"), livePath = join(root, "dist");
+  const stateDirectory = join(root, "state"), livePath = join(root, "dist");
+  const runtimeDirectory = join(stateDirectory, "runtimes", "aaaaaaaaaaaa-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await mkdir(join(runtimeDirectory, "static", "assets"), { recursive: true });
-  await writeFile(join(runtimeDirectory, "static", "assets", "app.js"), "immutable asset");
-  await writeFile(join(runtimeDirectory, "template.html"), '<meta name="robots" content="index, follow" /><link rel="canonical" href="https://www.ludoradar.mx/" /><div id="root"></div>');
+  await writeFile(join(runtimeDirectory, "static", "assets", "app-old.js"), "old client asset");
+  await writeFile(join(runtimeDirectory, "static", "assets", "app-old.css"), "old stylesheet");
+  await writeFile(join(runtimeDirectory, "template.html"), '<head><meta name="robots" content="index, follow" /><link rel="canonical" href="https://www.ludoradar.mx/" /><script type="module" crossorigin src="/assets/app-old.js"></script><link rel="stylesheet" crossorigin href="/assets/app-old.css"></head><div id="root"></div>');
   await writeFile(join(runtimeDirectory, "entry-server.mjs"), `
-    const html = (template,path,body) => template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx'+path+'"').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
+    const aboutOnly = false;
+    function html(template,path,body) {
+      if (aboutOnly && path !== "/que-es-ludo-radar") throw new Error("Unexpected render: " + path);
+      return template.replace('href="https://www.ludoradar.mx/"','href="https://www.ludoradar.mx'+path+'"').replace('<div id="root"></div>','<div id="root">'+body+'</div>');
+    }
     export function renderHomepageDocument({template}) { return html(template,'/','<a href="/juegos-de-mesa">catalog</a><a href="/categorias">categories</a><a href="/que-es-ludo-radar">about</a>'); }
     export function renderAboutDocument({template}) { return {canonicalPath:'/que-es-ludo-radar',document:html(template,'/que-es-ludo-radar','About')}; }
     export function renderCatalogDocument({template,model}) { return {canonicalPath:model.canonicalPath,document:html(template,model.canonicalPath,(model.items??[]).map(item=>'<a href="'+item.canonicalPath+'">game</a>').join(''))}; }
@@ -64,7 +71,7 @@ test("a cold stage requires a genuine lease, generates every page and never publ
 });
 
 const id = "11111111-1111-4111-8111-111111111111", stageId = "22222222-2222-4222-8222-222222222222";
-async function preparedFixture(t) {
+async function preparedFixture(t, { reusePublishedCatalog = false, changeTemplate = template => template } = {}) {
   const config = await fixture(t);
   await worker.refreshSeo(config);
   config.projectRoot = config.root;
@@ -72,11 +79,28 @@ async function preparedFixture(t) {
   config.nginxPath = join(config.root, "nginx.conf");
   await writeFile(config.nginxPath, "old nginx");
   await mkdir(join(config.root, "ops/nginx"), { recursive: true });
-  await writeFile(join(config.root, "ops/nginx/ludora-app.conf"), "new nginx");
-  let compilations = 0, sourceSha = sha, installs = 0;
+  await writeFile(join(config.root, "ops/nginx/ludora-app.conf"), reusePublishedCatalog ? "old nginx" : "new nginx");
+  const uiSha = reusePublishedCatalog ? nextSha : sha;
+  let compilations = 0, sourceSha = uiSha, installs = 0;
   const deps = {
-    source: { prepare: async () => {}, verify: async (_, requested) => { if (requested.uiSha !== sourceSha) throw new Error("Source SHA changed"); } },
-    compile: async ({ outputDirectory }) => { compilations++; await cp(config.runtimeDirectory, outputDirectory, { recursive: true }); },
+    source: { prepare: async () => {}, verify: async (_, requested) => { if (requested.uiSha !== sourceSha) throw new Error("Source SHA changed"); },
+      verifyCatalogReuse: async (_, base, candidate) => { assert.equal(base, sha); assert.equal(candidate, nextSha); } },
+    compile: async ({ outputDirectory }) => {
+      compilations++;
+      await cp(config.runtimeDirectory, outputDirectory, { recursive: true });
+      if (!reusePublishedCatalog) return;
+      const template = join(outputDirectory, "template.html"), renderer = join(outputDirectory, "entry-server.mjs");
+      await writeFile(template, changeTemplate((await readFile(template, "utf8")).replaceAll("app-old.", "app-new.")));
+      await writeFile(renderer, (await readFile(renderer, "utf8")).replace("aboutOnly = false", "aboutOnly = true").replace("'About'", "'New About'"));
+      for (const suffix of ["js", "css"]) {
+        await unlink(join(outputDirectory, "static/assets", `app-old.${suffix}`));
+        await writeFile(join(outputDirectory, "static/assets", `app-new.${suffix}`), `new ${suffix}`);
+      }
+      const path = join(outputDirectory, "release.json"), release = JSON.parse(await readFile(path, "utf8"));
+      release.uiSha = uiSha;
+      for (const file of Object.keys(release.files)) release.files[file] = await fileHash(join(outputDirectory, file));
+      await writeFile(path, JSON.stringify(release));
+    },
     loadWorker: async () => worker,
     serviceGate: async () => {},
     processEvidence: () => ({ pid: 123, holderPid: 124, parentPid: 122, execArgv: ["--max-old-space-size=256"], heapLimitBytes: 304087040, nice: 10,
@@ -84,7 +108,7 @@ async function preparedFixture(t) {
     nginx: { install: async (candidate) => { installs++; await cp(candidate, config.nginxPath); }, validate: async () => {}, reload: async () => {} },
   };
   const before = config.requests();
-  const prepared = await deployment.prepareDeployment(config, { id, uiSha: sha, serviceSha: sha }, deps);
+  const prepared = await deployment.prepareDeployment(config, { id, uiSha, serviceSha: sha, ...(reusePublishedCatalog && { reusePublishedCatalog }) }, deps);
   assert.equal(prepared.status, "prepared");
   assert.equal(config.requests(), before, "preparation makes no export requests");
   assert.equal(compilations, 1);
@@ -138,6 +162,77 @@ const measuredMetrics = (cgroup, overrides = {}) => Object.entries({ version: 1,
   remaining_children: 0, wall_seconds: 899, memory_peak: 336052224, memory_high: 335544320, memory_max: 402653184,
   cpu_max: "150000 100000", memory_event_oom: 0, memory_event_oom_kill: 0, memory_event_max: 0,
   cpu_usage_usec: 1000000, ...overrides }).map(([key, value]) => `${key}=${value}`).join("\n");
+
+test("the opt-in release renders only About and rebinds the verified catalog without reading the API", async t => {
+  const value = await preparedFixture(t, { reusePublishedCatalog: true });
+  const { config, prepared } = value;
+  const previous = await realpath(config.livePath);
+  const previousManifest = JSON.parse(await readFile(join(previous, "../manifest.json"), "utf8"));
+  const previousRoutes = JSON.parse(await readFile(join(previous, "../routes.json"), "utf8"));
+  const fetchImpl = config.fetchImpl;
+  config.fetchImpl = () => assert.fail("A catalog-reuse stage must not fetch");
+  assert.equal(prepared.reusePublishedCatalog, true);
+  const stage = await stageFixture(value);
+  assert.equal(stage.rendered, 1);
+  assert.equal(stage.reused, 4);
+  assert.equal(stage.fetchMs, 0);
+  assert.equal(await realpath(config.livePath), previous);
+  const result = await deployment.finalizeDeployment(config, { id, stageId }, value.deps);
+  assert.equal(result.status, "published");
+  const manifest = JSON.parse(await readFile(join(result.generationDirectory, "manifest.json"), "utf8"));
+  const routes = JSON.parse(await readFile(join(result.generationDirectory, "routes.json"), "utf8"));
+  assert.equal(manifest.uiSha, nextSha);
+  assert.deepEqual(manifest.source, previousManifest.source);
+  assert.deepEqual(routes, { ...previousRoutes, generationId: manifest.generationId });
+  assert.deepEqual(Object.keys(manifest.pages), Object.keys(previousManifest.pages));
+  for (const path of Object.keys(manifest.pages).filter(path => path !== "/que-es-ludo-radar")) {
+    assert.deepEqual(manifest.pages[path], previousManifest.pages[path]);
+    const file = path === "/" ? "index.html" : `${path.slice(1)}.html`;
+    assert.equal(await readFile(join(config.livePath, file), "utf8"),
+      (await readFile(join(previous, file), "utf8")).replaceAll("app-old.", "app-new."));
+  }
+  assert.match(await readFile(join(config.livePath, "que-es-ludo-radar.html"), "utf8"), /New About/);
+  assert.notEqual(manifest.pages["/que-es-ludo-radar"].fingerprint, previousManifest.pages["/que-es-ludo-radar"].fingerprint);
+  assert.equal(manifest.pages["/que-es-ludo-radar"].lastmod, manifest.publishedAt);
+  assert.equal(await readFile(join(config.livePath, "assets/app-old.js"), "utf8"), "old client asset");
+  assert.equal(await readFile(join(config.livePath, "assets/app-new.css"), "utf8"), "new css");
+  assert.equal(await readFile(join(config.livePath, "robots.txt"), "utf8"), await readFile(join(previous, "robots.txt"), "utf8"));
+  const sitemap = await readFile(join(config.livePath, "sitemap.xml"), "utf8");
+  for (const { canonicalPath, lastmod } of Object.values(manifest.pages)) {
+    assert.ok(sitemap.includes(`<loc>https://www.ludoradar.mx${canonicalPath}</loc><lastmod>${lastmod}</lastmod>`));
+  }
+  const daily = await worker.refreshSeo({ ...config, fetchImpl, runtimeDirectory: result.runtimeDirectory });
+  assert.equal(daily.status, "complete");
+  assert.equal(daily.rendered, 0);
+  assert.equal(daily.reused, Object.keys(manifest.pages).length);
+  assert.equal(await readFile(join(config.livePath, "sitemap.xml"), "utf8"), sitemap);
+});
+
+test("catalog reuse refuses a template change beyond entry asset references", async t => {
+  const value = await preparedFixture(t, { reusePublishedCatalog: true,
+    changeTemplate: template => template.replace("</head>", "<title>Incompatible</title></head>") });
+  const previous = await realpath(value.config.livePath);
+  value.config.fetchImpl = () => assert.fail("An incompatible catalog stage must not fetch");
+  await assert.rejects(deployment.stageDeployment(value.config, { id, stageId }, value.deps), /incompatible.*template/i);
+  assert.equal(await realpath(value.config.livePath), previous);
+});
+
+test("catalog reuse is superseded when a daily refresh selects another generation before staging", async t => {
+  const { config, deps } = await preparedFixture(t, { reusePublishedCatalog: true });
+  await worker.refreshSeo(config);
+  deps.loadWorker = async () => assert.fail("A superseded stage must not import a worker");
+  assert.deepEqual(await deployment.stageDeployment(config, { id, stageId }, deps),
+    { status: "superseded", reason: "selected-generation-changed" });
+});
+
+test("catalog reuse rejects a corrupted file in the selected generation", async t => {
+  const { config, deps } = await preparedFixture(t, { reusePublishedCatalog: true });
+  const previous = await realpath(config.livePath);
+  await writeFile(join(previous, "game/1/game.html"), "corrupted previous page");
+  config.fetchImpl = () => assert.fail("A corrupted catalog stage must not fetch");
+  await assert.rejects(deployment.stageDeployment(config, { id, stageId }, deps), /Validated generation file changed/);
+  assert.equal(await realpath(config.livePath), previous);
+});
 
 test("stage and daily service units configure a 150% CPU quota", async () => {
   const stage = await readFile(new URL("../../../ops/seo/ludoradar-seo-stage@.service", import.meta.url), "utf8");
