@@ -82,13 +82,13 @@ function DiscoveryHub() {
       to: GUIDE_PATH,
       image: "/discovery-tools/brujula.webp",
       name: "Partida a la medida",
-      description: "Cuéntanos cómo será tu partida y descubre juegos para la ocasión.",
+      description: "Guiamos tu busqueda a traves de algunas preguntas",
     },
   ];
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Ludo Radar</h1>
-      <h2 className="sr-only text-lg text-neutral-300 sm:not-sr-only sm:mt-5">¿Por dónde quieres empezar?</h2>
+      <h2 className="sr-only text-lg text-neutral-300 sm:not-sr-only sm:mt-5">Te brindamos varias herramientas para que encuentres tu juego ideal.</h2>
       <ul className="mt-2 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3">
         {tools.map(({ to, image, name, description }) => (
           <li key={to}>
