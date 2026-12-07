@@ -8,7 +8,7 @@ import { formatStorePrice } from "../utils/priceFormat.js";
 import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
 export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
-const playerCounts = Array.from({ length: 99 }, (_, index) => index + 1);
+const playerCounts = ["1", "2", "3", "4", "5", "6+"] as const;
 const durations = {
   any: "Sin límite de tiempo", "15": "Hasta 15 minutos", "30": "Hasta 30 minutos", "45": "Hasta 45 minutos",
   "60": "Hasta una hora", "90": "Hasta hora y media", "120": "Hasta dos horas", "180": "Hasta tres horas",
@@ -79,6 +79,7 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
   const [step, setStep] = useState(initialStep);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
+  const playerChoice = Number(answers.players) >= 6 ? "6+" : answers.players;
   const steps: readonly CoreStep[] = answers.players === "1" ? groupSteps.filter(value => value !== "style") : groupSteps;
   const index = step === "details" ? -1 : steps.indexOf(step);
   const change = (name: keyof GuideAnswers, value: string) => {
@@ -100,8 +101,8 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
       void showResults(answers);
       return;
     }
-    if (step === "players" && answers.players === "1") {
-      setAnswers(current => ({ ...current, style: "any" }));
+    if (step === "players") {
+      setAnswers(current => ({ ...current, players: playerChoice, style: playerChoice === "1" ? "any" : current.style }));
     }
     setStep(steps[index + 1]);
   }
@@ -146,8 +147,8 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
           <label htmlFor="guide-answer">{questions[step]}</label>
         </h2>
         {step === "players"
-          ? <select id="guide-answer" className={fieldClass} value={answers.players} onChange={event => change("players", event.target.value)}>
-              {playerCounts.map(count => <option key={count} value={count}>{count} {count === 1 ? "persona" : "personas"}</option>)}
+          ? <select id="guide-answer" className={fieldClass} value={playerChoice} onChange={event => change("players", event.target.value)}>
+              {playerCounts.map(count => <option key={count} value={count}>{count} {count === "1" ? "persona" : "personas"}</option>)}
             </select>
           : select(step, choices[step], "guide-answer")}
       </>}
@@ -179,7 +180,7 @@ function GuideResults({ answers }: { answers: GuideAnswers }) {
     return () => controller.abort();
   }, [answers, attempt]);
 
-  const summary = [players + (players === "1" ? " persona" : " personas")];
+  const summary = [players === "6+" ? "6 o más personas" : players + (players === "1" ? " persona" : " personas")];
   if (minutes !== "any") summary.push("hasta " + minutes + " minutos");
   if (complexity !== "any") summary.push(levels[complexity as keyof typeof levels]);
   if (style !== "any") summary.push(styles[style as keyof typeof styles]);
@@ -204,8 +205,14 @@ function GuideResults({ answers }: { answers: GuideAnswers }) {
         const game = mapApiItemToSearchResult(item);
         const reasons = [];
         if (item.min_players && item.max_players) {
-          reasons.push("Admite " + players + (players === "1" ? " persona" : " personas") +
-            " (" + item.min_players + "–" + item.max_players + " jugadores)");
+          if (players === "6+") {
+            const minimum = Math.max(6, item.min_players);
+            const maximum = item.max_players;
+            if (minimum <= maximum) reasons.push(`Admite ${minimum === maximum ? maximum : `${minimum}–${maximum}`} jugadores`);
+          } else {
+            reasons.push("Admite " + players + (players === "1" ? " persona" : " personas") +
+              " (" + item.min_players + "–" + item.max_players + " jugadores)");
+          }
         }
         if (minutes !== "any" && item.max_minutes) reasons.push("Hasta " + item.max_minutes + " min");
         if (complexity !== "any" && item.complexity) {
@@ -232,7 +239,7 @@ function GuideResults({ answers }: { answers: GuideAnswers }) {
 export function GameGuide() {
   const [params] = useSearchParams();
   const answers = useMemo(() => readAnswers(params), [params]);
-  const valid = /^[1-9]\d?$/.test(answers.players) && Object.hasOwn(durations, answers.minutes) &&
+  const valid = (answers.players === "6+" || /^[1-9]\d?$/.test(answers.players)) && Object.hasOwn(durations, answers.minutes) &&
     Object.hasOwn(levels, answers.complexity) && Object.hasOwn(styles, answers.style) && Object.hasOwn(moods, answers.mood) &&
     validOptionalInteger(answers.age, 99) && validOptionalInteger(answers.budget, 1_000_000) &&
     Object.hasOwn(readingLevels, answers.reading) && Object.hasOwn(interactions, answers.interaction);

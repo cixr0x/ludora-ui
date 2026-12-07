@@ -231,9 +231,9 @@ test("Partida a la medida keeps the five answers and lets people refine the resu
     await expect(page.getByText("Pregunta 1 de 5", { exact: true })).toBeVisible();
     const players = page.getByRole("combobox", { name: "¿Cuántas personas van a jugar?", exact: true });
     await expect(players).toHaveValue("2");
-    await expect(players.locator("option")).toHaveCount(99);
+    assert.deepEqual(await players.locator("option").evaluateAll(options => options.map(option => option.value)), ["1", "2", "3", "4", "5", "6+"]);
     await expect(players.locator('option[value="1"]')).toHaveText("1 persona");
-    await expect(players.locator('option[value="99"]')).toHaveText("99 personas");
+    await expect(players.locator('option[value="6+"]')).toHaveText("6+ personas");
     await players.selectOption("4");
     await page.getByRole("button", { name: "Siguiente", exact: true }).press("Enter");
     await expect(page.getByRole("heading", { name: "¿Cuánto tiempo tienen?", exact: true })).toBeFocused();
@@ -326,6 +326,45 @@ test("Partida a la medida opens legacy result links and skips group play for a s
     await expect(card.getByText(/Negociación/)).toHaveCount(0);
     assert.deepEqual(queries.at(-1), { players: "1" });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  } finally { await browser.close(); await server.close(); }
+});
+
+test("Partida a la medida keeps an exact saved group until continuing with the 6+ choice", { timeout: 40000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const queries = [];
+    await page.route("**/api/items/discovery/guide?**", route => {
+      queries.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: { data: [{ id: 9, canonical_name: "Fiesta grande", min_players: 7, max_players: 10 }] } });
+    });
+    const find = () => page.getByRole("button", { name: "Encontrar juegos", exact: true }).click();
+    const next = () => page.getByRole("button", { name: "Siguiente", exact: true }).click();
+    const card = page.getByRole("link", { name: "Fiesta grande", exact: true });
+
+    await page.goto(origin + "/search?tab=radar&tool=brujula&players=8&ver=resultados");
+    await expect(card.getByText("Admite 8 personas (7–10 jugadores)", { exact: true })).toBeVisible();
+    assert.deepEqual(queries.at(-1), { players: "8" });
+
+    await page.getByRole("link", { name: "Ajustar detalles opcionales", exact: true }).click();
+    await page.getByLabel("Presupuesto máximo en pesos mexicanos").fill("1000");
+    await find();
+    await expect(card).toBeVisible();
+    assert.deepEqual(queries.at(-1), { players: "8", budget: "1000" });
+
+    await page.getByRole("link", { name: "Cambiar respuestas", exact: true }).click();
+    const players = page.getByRole("combobox", { name: "¿Cuántas personas van a jugar?", exact: true });
+    await expect(players).toHaveValue("6+");
+    for (let step = 0; step < 4; step++) await next();
+    await find();
+    await expect(page).toHaveURL(/players=6%2B/);
+    await expect(page.getByText(/^6 o más personas/)).toBeVisible();
+    await expect(card.getByText("Admite 7–10 jugadores", { exact: true })).toBeVisible();
+    assert.deepEqual(queries.at(-1), { players: "6+", budget: "1000" });
+    await page.reload();
+    await expect(card.getByText("Admite 7–10 jugadores", { exact: true })).toBeVisible();
+    assert.equal(queries.at(-1).players, "6+");
   } finally { await browser.close(); await server.close(); }
 });
 
