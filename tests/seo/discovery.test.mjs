@@ -229,8 +229,13 @@ test("Partida a la medida keeps the five answers and lets people refine the resu
     await page.goto(origin + "/search?tab=radar");
     await page.getByRole("link", { name: /^Partida a la medida/ }).click();
     await expect(page.getByText("Pregunta 1 de 5", { exact: true })).toBeVisible();
-    await page.getByLabel("¿Cuántas personas van a jugar?").fill("04");
-    await page.getByLabel("¿Cuántas personas van a jugar?").press("Enter");
+    const players = page.getByRole("combobox", { name: "¿Cuántas personas van a jugar?", exact: true });
+    await expect(players).toHaveValue("2");
+    await expect(players.locator("option")).toHaveCount(99);
+    await expect(players.locator('option[value="1"]')).toHaveText("1 persona");
+    await expect(players.locator('option[value="99"]')).toHaveText("99 personas");
+    await players.selectOption("4");
+    await page.getByRole("button", { name: "Siguiente", exact: true }).press("Enter");
     await expect(page.getByRole("heading", { name: "¿Cuánto tiempo tienen?", exact: true })).toBeFocused();
     await page.getByLabel("¿Cuánto tiempo tienen?").selectOption("45");
     await next();
@@ -274,7 +279,7 @@ test("Partida a la medida keeps the five answers and lets people refine the resu
     await expect(card.getByText(/Oferta desde/)).toHaveCount(0);
 
     await page.getByRole("link", { name: "Cambiar respuestas", exact: true }).click();
-    await expect(page.getByLabel("¿Cuántas personas van a jugar?")).toHaveValue("4");
+    await expect(players).toHaveValue("4");
     await next();
     await expect(page.getByLabel("¿Cuánto tiempo tienen?")).toHaveValue("45");
     await next();
@@ -305,7 +310,9 @@ test("Partida a la medida opens legacy result links and skips group play for a s
     assert.deepEqual(queries.at(-1), { players: "3", style: "negotiation" });
 
     await page.getByRole("link", { name: "Cambiar respuestas", exact: true }).click();
-    await page.getByLabel("¿Cuántas personas van a jugar?").fill("1");
+    const players = page.getByRole("combobox", { name: "¿Cuántas personas van a jugar?", exact: true });
+    await expect(players).toHaveValue("3");
+    await players.selectOption("1");
     const next = () => page.getByRole("button", { name: "Siguiente", exact: true }).click();
     await next();
     await next();

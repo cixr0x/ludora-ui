@@ -8,6 +8,7 @@ import { formatStorePrice } from "../utils/priceFormat.js";
 import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
 export const GUIDE_PATH = RADAR_PATH + "&tool=brujula";
+const playerCounts = Array.from({ length: 99 }, (_, index) => index + 1);
 const durations = {
   any: "Sin límite de tiempo", "15": "Hasta 15 minutos", "30": "Hasta 30 minutos", "45": "Hasta 45 minutos",
   "60": "Hasta una hora", "90": "Hasta hora y media", "120": "Hasta dos horas", "180": "Hasta tres horas",
@@ -78,7 +79,7 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
   const [step, setStep] = useState(initialStep);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
-  const steps: readonly CoreStep[] = Number(answers.players) === 1 ? groupSteps.filter(value => value !== "style") : groupSteps;
+  const steps: readonly CoreStep[] = answers.players === "1" ? groupSteps.filter(value => value !== "style") : groupSteps;
   const index = step === "details" ? -1 : steps.indexOf(step);
   const change = (name: keyof GuideAnswers, value: string) => {
     setAnswers(current => ({ ...current, [name]: value }));
@@ -99,9 +100,8 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
       void showResults(answers);
       return;
     }
-    if (step === "players") {
-      const players = String(Number(answers.players));
-      setAnswers(current => ({ ...current, players, style: players === "1" ? "any" : current.style }));
+    if (step === "players" && answers.players === "1") {
+      setAnswers(current => ({ ...current, style: "any" }));
     }
     setStep(steps[index + 1]);
   }
@@ -146,8 +146,9 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
           <label htmlFor="guide-answer">{questions[step]}</label>
         </h2>
         {step === "players"
-          ? <input id="guide-answer" className={fieldClass} type="number" inputMode="numeric" required min={1} max={99}
-              value={answers.players} onChange={event => change("players", event.target.value)} />
+          ? <select id="guide-answer" className={fieldClass} value={answers.players} onChange={event => change("players", event.target.value)}>
+              {playerCounts.map(count => <option key={count} value={count}>{count} {count === 1 ? "persona" : "personas"}</option>)}
+            </select>
           : select(step, choices[step], "guide-answer")}
       </>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
