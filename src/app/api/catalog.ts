@@ -1,5 +1,5 @@
 import { createApiFetch } from "../utils/apiFetch.js";
-import { buildCatalogSearchParams } from "../utils/catalogSearch.js";
+import { buildCatalogSearchParams, type parseCatalogSort } from "../utils/catalogSearch.js";
 
 export interface ApiTaxonomyEntry {
   id: number;
@@ -231,6 +231,8 @@ export interface ApiItemsQuery {
   q?: string;
 }
 
+export type CatalogSort = NonNullable<ReturnType<typeof parseCatalogSort>>;
+
 export async function fetchItems(query?: ApiItemsQuery): Promise<ApiItem[]> {
   const suffix = itemSearchSuffix(query);
 
@@ -243,8 +245,8 @@ export async function fetchItemSummaries(query?: ApiItemsQuery): Promise<ApiItem
   return fetchData<ApiItemSummary[]>(`/api/items/summary${suffix}`);
 }
 
-export async function fetchSearchResults(query?: ApiItemsQuery, signal?: AbortSignal): Promise<ApiSearchResultItem[]> {
-  const suffix = itemSearchSuffix(query);
+export async function fetchSearchResults(query?: ApiItemsQuery & { sort?: CatalogSort }, signal?: AbortSignal): Promise<ApiSearchResultItem[]> {
+  const suffix = itemSearchSuffix(query, query?.sort);
 
   return fetchData<ApiSearchResultItem[]>(`/api/items/search-results${suffix}`, signal);
 }
@@ -330,7 +332,7 @@ export async function submitContactForm(submission: ContactFormSubmission, signa
   }
 }
 
-function itemSearchSuffix(query?: ApiItemsQuery): string {
+function itemSearchSuffix(query?: ApiItemsQuery, sort?: CatalogSort): string {
   const params = buildCatalogSearchParams({
     categoryIds: query?.categoryIds,
     complexity: query?.complexity,
@@ -340,6 +342,7 @@ function itemSearchSuffix(query?: ApiItemsQuery): string {
     players: query?.players,
     playtimeRanges: query?.playtimeRanges,
     query: query?.query ?? query?.q,
+    sort,
   });
   return params.size ? `?${params.toString()}` : "";
 }
