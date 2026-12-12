@@ -22,7 +22,7 @@ export function SearchResultCard({ game, description, children, variant = "searc
     : "flex min-w-0 items-start gap-3";
   const coverClass = isDiscovery
     ? "relative h-32 w-28 shrink-0 overflow-hidden rounded-md sm:h-40 sm:w-36"
-    : "relative h-24 w-20 shrink-0 overflow-hidden rounded-md sm:h-28 sm:w-24";
+    : "relative h-32 w-28 shrink-0 overflow-hidden rounded-md sm:h-36 sm:w-32";
   const secondaryTextSize = isDiscovery ? "text-sm" : "text-xs";
   return (
     <Link
