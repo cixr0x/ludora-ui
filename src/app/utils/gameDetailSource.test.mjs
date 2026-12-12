@@ -66,7 +66,7 @@ test("game detail hides the TikTok player when no linked tutorial exists", () =>
 test("game detail credits the TikTok creator and links the display name and handle", () => {
   const source = readFileSync(new URL("../pages/GameDetail.tsx", import.meta.url), "utf8");
 
-  assert.match(source, /\{creatorName && \([\s\S]*?Reseña por '[\s\S]*?\{creatorName\}[\s\S]*?<br \/>/);
+  assert.match(source, /Reseña por\{" "\}\s*<a [^>]*>\{creatorName\}<\/a>\s*\.\s*<br \/>/u);
   assert.match(source, /¡No olviden seguir a\{" "\}[\s\S]*?@\{user\}[\s\S]*?para más contenido!/u);
   assert.match(source, /className="text-sm leading-snug text-neutral-500"/);
   assert.match(source, /<TikTokCreatorCredit key=\{profileUrl\} user=\{tiktokUser\} profileUrl=\{profileUrl\} \/>/);

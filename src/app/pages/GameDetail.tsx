@@ -154,9 +154,9 @@ function TikTokCreatorCredit({ user, profileUrl }: { user: string; profileUrl: s
     <p className="text-sm leading-snug text-neutral-500">
       {creatorName && (
         <>
-          {"Reseña por '"}
+          Reseña por{" "}
           <a href={profileUrl} target="_blank" rel="noreferrer" className={linkClassName}>{creatorName}</a>
-          {"'."}
+          .
           <br />
         </>
       )}
