@@ -12,6 +12,7 @@ export function buildCatalogSearchParams(filters) {
   const players = filters.players === null || filters.players === undefined ? undefined : Number(filters.players);
   const limit = Number(filters.limit);
   const offset = Number(filters.offset);
+  const sort = parseCatalogSort(filters.sort);
 
   if (query) params.set("q", query);
   if (Number.isInteger(players) && players > 0) params.set("players", String(players));
@@ -25,8 +26,15 @@ export function buildCatalogSearchParams(filters) {
   if (mechanicIds.length > 0) params.set("mechanic_ids", mechanicIds.join(","));
   if (Number.isInteger(limit) && limit > 0) params.set("limit", String(limit));
   if (Number.isInteger(offset) && offset > 0) params.set("offset", String(offset));
+  if (sort) params.set("sort", sort);
 
   return params;
+}
+
+/** @param {unknown} value */
+export function parseCatalogSort(value) {
+  if (value === "popularity" || value === "title" || value === "newest") return value;
+  return undefined;
 }
 
 export function appendUniqueCatalogResults(currentResults, nextResults) {

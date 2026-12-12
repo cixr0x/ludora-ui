@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams, type NavigateOptions } from "react-router";
 import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight, SlidersHorizontal } from "lucide-react";
-import type { LudoscopioFilters } from "../api/catalog";
+import type { CatalogSort, LudoscopioFilters } from "../api/catalog";
 import {
   loadCatalogFilterOptions,
   loadCatalogSearchResults,
@@ -21,6 +21,7 @@ import { catalogSeoMetadata } from "../utils/catalogSeo.js";
 import {
   appendUniqueCatalogResults,
   hasMoreCatalogResults,
+  parseCatalogSort,
   parsePositiveIntegerSetParam,
   parseExploreControlParams,
   setPositiveIntegerSetParam,
@@ -60,6 +61,7 @@ interface CatalogSearchRequest {
   players: number | null;
   playtimeRanges: Array<[number, number]>;
   query: string;
+  sort?: CatalogSort;
 }
 
 interface QueryInputHandoff {
@@ -134,14 +136,9 @@ function useCatalogSearchGames(
 
     const timeout = window.setTimeout(() => {
       loadCatalogSearchResults({
-        categoryIds: request.categoryIds,
-        complexity: request.complexity,
+        ...request,
         limit: SEARCH_PAGE_SIZE,
-        mechanicIds: request.mechanicIds,
         offset: 0,
-        players: request.players,
-        playtimeRanges: request.playtimeRanges,
-        query: request.query,
       })
         .then((results) => {
           if (!isActive || loadSequenceRef.current !== sequence) return;
@@ -167,14 +164,9 @@ function useCatalogSearchGames(
     setIsLoadingMore(true);
 
     loadCatalogSearchResults({
-      categoryIds: request.categoryIds,
-      complexity: request.complexity,
+      ...request,
       limit: SEARCH_PAGE_SIZE,
-      mechanicIds: request.mechanicIds,
       offset: nextOffset,
-      players: request.players,
-      playtimeRanges: request.playtimeRanges,
-      query: request.query,
     })
       .then((results) => {
         if (loadSequenceRef.current !== sequence) return;
@@ -269,10 +261,11 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const ludoscopioParam = routeParams.get("ludoscopio")?.trim();
   const requestedLudoscopioPrompt = ludoscopioParam && ludoscopioParam !== "open"
     ? ludoscopioParam : routeParams.get("ludoscopioPrompt")?.trim();
+  const requestedSort = parseCatalogSort(routeParams.get("sort"));
   const mode = location.state?.exploreResultMode;
   const routedLudoscopio = location.state?.ludoscopioSearch as LudoscopioSearchState | undefined;
   const restored = !requestedLudoscopioPrompt && !categoryPage && mode !== "ordinary" && !routedLudoscopio
-    && (mode === "semantic" || !hasLudoscopioControlParams(routeParams)) ? completedLudoscopioSession : null;
+    && (mode === "semantic" || (!requestedSort && !hasLudoscopioControlParams(routeParams))) ? completedLudoscopioSession : null;
   const ludoscopioPrompt = !categoryPage && mode !== "ordinary" ? routedLudoscopio?.prompt ?? restored?.prompt ?? "" : "";
   const restoredFilters = restored?.filters;
   const theme = routedLudoscopio ? routedLudoscopio.theme
@@ -341,6 +334,8 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const failedPrompt = pendingPrompt ? null : promptError?.locationKey === location.key
     ? promptError.prompt : location.state?.ludoscopioFailedPrompt ?? null;
   const isLudoscopio = Boolean(ludoscopioPrompt || pendingPrompt || failedPrompt);
+  const showSortControl = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt;
+  const sort = showSortControl ? requestedSort ?? "popularity" : undefined;
   const selectedPlaytimeRanges = useMemo(
     () =>
       Array.from(playtimes)
@@ -356,8 +351,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       players,
       playtimeRanges: selectedPlaytimeRanges,
       query,
+      sort,
     }),
-    [activeCategories, activeMechanics, complexity, players, query, selectedPlaytimeRanges],
+    [activeCategories, activeMechanics, complexity, players, query, selectedPlaytimeRanges, sort],
   );
   const { filterOptions, games, hasMore, isLoading, isLoadingMore, loadMore } = useCatalogSearchGames(
     searchRequest,
@@ -537,7 +533,10 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       saveLudoscopioSession(prompt, session);
       setQuery(session.filters.query ?? "");
       setSearchParams(
-        (currentParams) => writeLudoscopioControlParams(currentParams, session.filters),
+        (currentParams) => {
+          currentParams.delete("sort");
+          return writeLudoscopioControlParams(currentParams, session.filters);
+        },
         { replace: true, state: {
           exploreResultMode: "semantic",
           ludoscopioSearch: { prompt, theme: session.filters.theme, exactTitle: session.filters.exactTitle },
@@ -884,6 +883,21 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                 ))}
               </div>
             </div>
+          )}
+          {showSortControl && (
+            <label htmlFor="catalog-sort" className="mb-4 flex items-center justify-end gap-2 text-sm font-medium text-neutral-300">
+              Ordenar por
+              <select
+                id="catalog-sort"
+                className="min-h-11 rounded-lg border border-neutral-800 bg-neutral-900 px-3 text-white focus-visible:outline-fuchsia-400"
+                value={sort}
+                onChange={(event) => updateControl({ sort: event.currentTarget.value })}
+              >
+                <option value="popularity">Popularidad</option>
+                <option value="title">Título (A–Z)</option>
+                <option value="newest">Más recientes</option>
+              </select>
+            </label>
           )}
           {ludoscopioPrompt && (
             <div className="mb-5 rounded-lg border border-fuchsia-500/20 bg-neutral-950 px-4 py-3">

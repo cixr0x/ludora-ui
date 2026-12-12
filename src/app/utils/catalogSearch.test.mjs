@@ -7,6 +7,7 @@ import {
   buildExploreSearchPath,
   buildExploreTaxonomyPath,
   hasMoreCatalogResults,
+  parseCatalogSort,
   parsePositiveIntegerSetParam,
   parseExploreControlParams,
   setPositiveIntegerSetParam,
@@ -47,6 +48,17 @@ test("buildCatalogSearchParams omits inactive filters", () => {
   });
 
   assert.equal(params.toString(), "limit=80");
+});
+
+test("catalog search sends valid sorting alongside filters and the page offset", () => {
+  for (const sort of ["popularity", "title", "newest"]) {
+    assert.equal(parseCatalogSort(sort), sort);
+    const params = buildCatalogSearchParams({ query: "azul", players: 2, offset: 60, sort });
+    assert.deepEqual(Object.fromEntries(params), { q: "azul", players: "2", offset: "60", sort });
+  }
+
+  assert.equal(parseCatalogSort(null), undefined);
+  assert.equal(buildCatalogSearchParams({ sort: "rating" }).has("sort"), false);
 });
 
 test("appendUniqueCatalogResults adds only unseen result ids in page order", () => {

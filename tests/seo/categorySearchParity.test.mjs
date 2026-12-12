@@ -29,9 +29,9 @@ async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, s
   return { requests, errors };
 }
 
-async function visibleUi(page, excludeExploreSwitch = false) {
+async function visibleUi(page, hiddenSelectors = []) {
   await page.evaluate(() => document.fonts.ready);
-  return page.evaluate(switchLabel => {
+  return page.evaluate(selectors => {
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent.trim() || null;
       if (!(node instanceof HTMLElement || node instanceof SVGElement) || ["SCRIPT", "STYLE"].includes(node.tagName)) return null;
@@ -44,27 +44,41 @@ async function visibleUi(page, excludeExploreSwitch = false) {
         layout: [rect.x, rect.y, rect.width, rect.height],
         children: [...node.childNodes].map(visit).filter(value => value !== null) };
     }
-    const exploreSwitch = switchLabel ? document.querySelector(`nav[aria-label="${switchLabel}"]`) : null;
-    const previousStyle = exploreSwitch?.getAttribute("style");
-    // Keep the switch out of the layout while measuring the shared UI.
-    exploreSwitch?.style.setProperty("display", "none", "important");
+    const hidden = selectors.flatMap(selector => Array.from(document.querySelectorAll(selector), element => ({
+      element, previousStyle: element.getAttribute("style"),
+    })));
+    for (const { element } of hidden) element.style.setProperty("display", "none", "important");
     try {
       return visit(document.querySelector("#root"));
     } finally {
-      if (exploreSwitch) {
-        if (previousStyle === null) exploreSwitch.removeAttribute("style");
-        else exploreSwitch.setAttribute("style", previousStyle);
+      for (const { element, previousStyle } of hidden) {
+        if (previousStyle === null) element.removeAttribute("style");
+        else element.setAttribute("style", previousStyle);
       }
     }
-  }, excludeExploreSwitch ? exploreSwitchLabel : null);
+  }, hiddenSelectors);
 }
 
 async function categoryParitySnapshot(page) {
   const isExplore = new URL(page.url()).pathname === "/search";
   const exploreSwitch = page.getByRole("navigation", { name: exploreSwitchLabel, exact: true, includeHidden: true });
-  if (isExplore) await expect(exploreSwitch).toBeVisible();
-  else await expect(exploreSwitch).toHaveCount(0);
-  return visibleUi(page, isExplore);
+  const catalogSort = page.getByRole("combobox", { name: "Ordenar por", exact: true, includeHidden: true });
+  if (isExplore) {
+    await expect(exploreSwitch).toBeVisible();
+    await expect(catalogSort).toHaveValue("popularity");
+  } else {
+    await expect(exploreSwitch).toHaveCount(0);
+    await expect(catalogSort).toHaveCount(0);
+  }
+  return visibleUi(page, isExplore ? [`nav[aria-label="${exploreSwitchLabel}"]`, 'label[for="catalog-sort"]'] : []);
+}
+
+function categoryParityRequests(path, requests) {
+  const expectedSort = path.startsWith("/search") ? "popularity" : undefined;
+  return requests.map(({ sort, ...request }) => {
+    assert.equal(sort, expectedSort);
+    return request;
+  });
 }
 
 const savedSession = { prompt: "sesión semántica guardada", results: [{
@@ -506,7 +520,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
           await page.waitForLoadState("networkidle");
         }
         results.push(await page.locator('[aria-label="Resultados de juegos"] > a').evaluateAll(links => links.map(link => link.getAttribute("href"))));
-        requestSequences.push(requests);
+        requestSequences.push(categoryParityRequests(path, requests));
         assert.equal(new URL(page.url()).pathname, path.split("?")[0]);
         assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem("ludora:ludoscopio:session:v2"))), savedSession, "ordinary category navigation ignores, but does not erase, the saved unfiltered session");
         assert.deepEqual(errors, []);
@@ -596,7 +610,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
         const offsets = requests.map(query => Number(query.offset ?? 0));
         assert.deepEqual([...new Set(offsets)], [0, 60, 120]);
         assert.equal(requests.every(query => query.category_ids === "7" && query.limit === "60"), true);
-        requestSequences.push(requests);
+        requestSequences.push(categoryParityRequests(path, requests));
         outcomes.push(await page.locator('[aria-label="Resultados de juegos"] > a').evaluateAll(links => links.map(link => ({ href: link.getAttribute("href"), text: link.innerText }))));
         assert.deepEqual(errors, []);
         await page.close();
