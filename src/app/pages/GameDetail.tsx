@@ -266,6 +266,55 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
   );
 }
 
+function StoreOfferList({ offers, itemId, freshnessCheckedAt }: {
+  offers: StoreEntry[];
+  itemId: number;
+  freshnessCheckedAt: number | undefined;
+}) {
+  const [language, setLanguage] = useState("");
+  if (!offers.length) return null;
+
+  const filteredOffers = language ? offers.filter((store) => store.language === language) : offers;
+  const singleStoreOffers = filteredOffers.filter((store) => !store.isBundle);
+  const bundleStoreOffers = filteredOffers.filter((store) => store.isBundle);
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-2">
+      <label htmlFor="store-offer-language" className="mb-2 flex items-center gap-2 text-sm font-medium text-neutral-300">
+        Idioma
+        <select
+          id="store-offer-language"
+          value={language}
+          onChange={(event) => setLanguage(event.currentTarget.value)}
+          className="min-h-11 rounded-lg border border-neutral-800 bg-neutral-900 px-3 text-white focus-visible:outline-fuchsia-400"
+        >
+          <option value="">Cualquiera</option>
+          <option value="es">Español</option>
+          <option value="en">Inglés</option>
+        </select>
+      </label>
+      <p role="status" className={filteredOffers.length ? "sr-only" : "text-sm text-neutral-300"}>
+        {!filteredOffers.length && "No hay ofertas en el idioma seleccionado."}
+      </p>
+      {singleStoreOffers.map((store) => (
+        <StoreCard key={store.id} store={store} itemId={itemId} freshnessCheckedAt={freshnessCheckedAt} />
+      ))}
+      {bundleStoreOffers.length > 0 && (
+        <>
+          <div className="flex items-center gap-3 pb-1 pt-4">
+            <div className="h-px flex-1 bg-neutral-800" />
+            <h3 className="text-sm font-semibold text-neutral-300">Paquetes</h3>
+            <div className="h-px flex-1 bg-neutral-800" />
+          </div>
+          {bundleStoreOffers.map((store) => (
+            <StoreCard key={store.id} store={store} itemId={itemId} freshnessCheckedAt={freshnessCheckedAt} />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function GameDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -484,8 +533,6 @@ export function GameDetail() {
 
   const visibleOffers = visibleStoreOffers(detail.stores) as StoreEntry[];
   const hasLinkedStoreOffers = hasStoreOfferLinks(visibleOffers);
-  const singleStoreOffers = visibleOffers.filter((store) => !store.isBundle);
-  const bundleStoreOffers = visibleOffers.filter((store) => store.isBundle);
   const publishedAt = prerenderedDetail?.comparisonPublishedAt;
   const publicationDate = publishedAt && Number.isFinite(Date.parse(publishedAt)) ? new Date(publishedAt) : undefined;
   const scrollToStores = () => {
@@ -771,23 +818,7 @@ export function GameDetail() {
             </time>. </>}
             Los precios y la disponibilidad pueden cambiar. Confírmalos en la tienda.
           </p>
-          <div className="flex flex-col gap-2 max-w-2xl">
-            {singleStoreOffers.map((store) => (
-              <StoreCard key={store.id} store={store} itemId={itemId} freshnessCheckedAt={offerFreshnessCheckedAt} />
-            ))}
-            {bundleStoreOffers.length > 0 && (
-              <>
-                <div className="flex items-center gap-3 pb-1 pt-4">
-                  <div className="h-px flex-1 bg-neutral-800" />
-                  <h3 className="text-sm font-semibold text-neutral-300">Paquetes</h3>
-                  <div className="h-px flex-1 bg-neutral-800" />
-                </div>
-                {bundleStoreOffers.map((store) => (
-                  <StoreCard key={store.id} store={store} itemId={itemId} freshnessCheckedAt={offerFreshnessCheckedAt} />
-                ))}
-              </>
-            )}
-          </div>
+          <StoreOfferList key={itemId} offers={visibleOffers} itemId={itemId} freshnessCheckedAt={offerFreshnessCheckedAt} />
         </div>
 
         {/* ── You might also like ──────────────────────────────────────── */}

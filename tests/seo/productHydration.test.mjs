@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { item, offer } from "./fixtures.mjs";
 
@@ -15,11 +15,11 @@ test("real browser hydration retains SSR offers and relationships then refreshes
     const justStale = "2026-09-08T05:59:59.999Z";
     const boundary = "2026-09-08T06:00:00.000Z";
     const extraOffers = [
-      { store_name: "Tienda Actualizada", availability: "available", refreshed_date: "2026-09-08T06:00:00.001Z" },
-      { store_name: "Tienda Límite", availability: "available", refreshed_date: boundary },
+      { store_name: "Tienda Actualizada", availability: "available", refreshed_date: "2026-09-08T06:00:00.001Z", language: "en" },
+      { store_name: "Tienda Límite", availability: "available", refreshed_date: boundary, language: null },
       { store_name: "Tienda Agotada", availability: "out_of_stock", refreshed_date: justStale },
-      { store_name: "Tienda de Paquetes", availability: "unknown", refreshed_date: justStale, is_bundle: true },
-      { store_name: "Tienda No Disponible", availability: "unavailable", refreshed_date: justStale },
+      { store_name: "Tienda de Paquetes", availability: "unknown", refreshed_date: justStale, is_bundle: true, language: "en" },
+      { store_name: "Tienda No Disponible", availability: "unavailable", refreshed_date: justStale, language: "fr" },
       { store_name: "Tienda Sin Fecha", availability: "available", refreshed_date: null },
       { store_name: "Tienda Fecha Inválida", availability: "available", refreshed_date: "invalid" },
     ].map((extra, index) => ({ ...offer, id: 20 + index, price: 450, ...extra }));
@@ -30,9 +30,11 @@ test("real browser hydration retains SSR offers and relationships then refreshes
     const clientGate = new Promise(resolve => { releaseClient = resolve; });
     const apiGate = new Promise(resolve => { releaseApi = resolve; });
     const requestStarted = new Promise(resolve => { apiStarted = resolve; });
+    let apiRequests = 0;
     await page.route("**/src/main.tsx", async route => { await clientGate; await route.continue(); });
     await page.route(url => url.pathname.startsWith("/api/"), async route => {
       const url = new URL(route.request().url());
+      apiRequests += 1;
       apiStarted(); await apiGate;
       const data = url.pathname === "/api/items/851"
         ? { ...item, offers: [{ ...offer, price: 425, refreshed_date: justStale }, ...extraOffers] }
@@ -41,7 +43,10 @@ test("real browser hydration retains SSR offers and relationships then refreshes
       await route.fulfill({ json: { data } });
     });
     await page.goto("http://127.0.0.1:5175/game/851/dixit", { waitUntil: "commit" });
-    await page.locator("#store-offers").waitFor();
+    const offers = page.locator("#store-offers");
+    const language = offers.getByRole("combobox", { name: "Idioma", exact: true });
+    await expect(language).toHaveValue("");
+    await expect(offers.getByRole("status")).toBeEmpty();
     const snapshot = () => page.evaluate(() => ({
       text: document.querySelector("#store-offers").textContent,
       links: [...document.querySelectorAll('a[href^="/game/"]')].map(a => a.getAttribute("href")),
@@ -57,13 +62,17 @@ test("real browser hydration retains SSR offers and relationships then refreshes
     assert.deepEqual(await snapshot(), before, "hydration must preserve the exact initial offer/relationship model");
     assert.equal(await page.getByTitle(staleOfferWarning, { exact: true }).count(), 0, "the prerendered offer is not treated as live during hydration");
     assert.equal(await page.evaluate(() => window.originalRoot === document.getElementById("root").firstChild), true);
+    await language.selectOption("en");
+    await expect(offers.getByRole("status")).toHaveText("No hay ofertas en el idioma seleccionado.");
+    assert.deepEqual((await snapshot()).offers, before.offers);
+    await language.selectOption("");
+    await expect(offers.getByRole("status")).toBeEmpty();
     releaseApi();
     await page.waitForFunction(() => document.querySelector("#store-offers").textContent.includes("$425.00") &&
       JSON.parse(document.getElementById("product-structured-data").textContent)["@graph"][0].offers?.[0]?.price === 425)
       .catch(async error => { throw new Error(`${error.message}\n${JSON.stringify({ snapshot: await snapshot(), errors })}`); });
     const after = await snapshot();
     assert.doesNotMatch(after.text, /\$350\.00/);
-    const offers = page.locator("#store-offers");
     for (const name of ["Tienda Mesa", "Tienda Agotada", "Tienda de Paquetes"]) {
       const link = offers.getByRole("link", { name: `Ver oferta de ${offer.game_title} en ${name}`, exact: true });
       const icon = link.getByTitle(staleOfferWarning, { exact: true });
@@ -80,6 +89,24 @@ test("real browser hydration retains SSR offers and relationships then refreshes
     }
     await page.locator('a[href="/game/854/nuevo-relacionado"]').waitFor();
     await page.locator('a[href="/game/855/nueva-expansion"]').waitFor();
+
+    const originalUrl = page.url();
+    const allOffers = await snapshot();
+    const apiRequestsBeforeFilter = apiRequests;
+    const cards = offers.getByRole("link", { name: /^Ver oferta de/ });
+    await language.selectOption("en");
+    await expect(cards).toHaveCount(2);
+    await expect(cards).toContainText(["Tienda Actualizada", "Tienda de Paquetes"]);
+    await expect(offers.getByRole("heading", { name: "Paquetes" })).toBeVisible();
+    assert.deepEqual((await snapshot()).offers, allOffers.offers);
+    await language.selectOption("es");
+    await expect(cards).toHaveCount(4);
+    await expect(offers.getByRole("heading", { name: "Paquetes" })).toHaveCount(0);
+    await language.selectOption("");
+    await expect(cards).toHaveCount(8);
+    assert.deepEqual(await snapshot(), allOffers);
+    assert.equal(page.url(), originalUrl);
+    assert.equal(apiRequests, apiRequestsBeforeFilter);
     assert.deepEqual(errors, []);
 
     for (const path of ["/search", "/privacidad", "/terminos"]) {
