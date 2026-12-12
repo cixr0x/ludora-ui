@@ -130,6 +130,55 @@ test("home catalog keeps its responsive visual layout", async ({ page }) => {
   });
 });
 
+test("home shortcuts lead to each discovery tool and stay dismissed for this session", async ({ page }) => {
+  await mockCatalog(page);
+  await page.goto("/");
+  const shortcuts = page.getByRole("region", { name: "Descubrir juegos" });
+  await expect(shortcuts.getByRole("link", { name: "Probar Ludo Radar" })).toHaveAttribute("href", "/search?tab=radar");
+  for (const [name, tool] of [
+    ["En tus palabras", "palabras"], ["Si te gustó…", "similares"],
+    ["La Mezcladora", "mezcla"], ["Partida a la medida", "brujula"],
+  ]) {
+    const link = shortcuts.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", `/search?tab=radar&tool=${tool}`);
+    await expect(link).toBeInViewport();
+  }
+  await shortcuts.getByRole("button", { name: "Cerrar sugerencia de Ludo Radar" }).press("Enter");
+  await expect(shortcuts).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("main").getByRole("link", { name: "Fiesta", exact: true })).toBeVisible();
+  await expect(shortcuts).toBeHidden();
+});
+
+test("shelves fit covers to height and remember the position after showing all games", async ({ page }) => {
+  await mockCatalog(page);
+  const products = Array.from({ length: 80 }, (_, i) =>
+    game(1 + i, `Juego ${i + 1}`, "#4338ca", i % 2 === 0 ? 240 : 480, 320));
+  await page.route("**/api/front-page", route => route.fulfill({ json: { data: [{ ...frontPageRows[1], products }] } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const section = page.getByRole("region", { name: "Cooperativos" });
+  const games = section.locator('[data-row-image-status="visible"]');
+  await expect(games).toHaveAttribute("data-row-pending-visible-count", "0");
+  const portrait = games.getByRole("link", { name: "Juego 1", exact: true });
+  const landscape = games.getByRole("link", { name: "Juego 2", exact: true });
+  await expect(landscape.getByRole("img")).toBeVisible();
+  await expect.poll(async () => (await landscape.boundingBox())!.width / (await portrait.boundingBox())!.width).toBeCloseTo(2);
+  expect(await games.locator("img").count()).toBeLessThan(products.length);
+  const rail = section.locator('[id$="-games"]');
+  await rail.evaluate(el => el.scrollLeft = 240);
+  await section.getByRole("button", { name: "Ver todos" }).press("Enter");
+  await expect(games).toHaveCSS("display", "grid");
+  await expect(section.getByRole("button", { name: "Ver menos" })).toHaveAttribute("aria-expanded", "true");
+  const last = games.getByRole("link", { name: "Juego 80" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.getByRole("img")).toBeVisible();
+  await expect(last).toHaveAttribute("href", "/game/80/juego-80");
+  await section.getByRole("button", { name: "Ver menos" }).press("Enter");
+  await expect(games).toHaveCSS("display", "flex");
+  await expect.poll(() => rail.evaluate(el => el.scrollLeft)).toBe(240);
+});
+
 test("long shelves load the last game at enlarged text sizes", async ({ page }) => {
   await mockCatalog(page);
   const products = Array.from({ length: 150 }, (_, index) => game(index + 1, `Juego ${index + 1}`, "#4338ca"));
@@ -156,6 +205,20 @@ test("long shelves load the last game at enlarged text sizes", async ({ page }) 
   await expect(shelf).toHaveAttribute("data-row-pending-visible-count", "0");
 });
 
+test("a broken cover keeps a stable fallback without a broken zoom control", async ({ page }) => {
+  await mockCatalog(page);
+  const item = { ...frontPageRows[0].products[0], image_url: "/broken.png" };
+  await page.route("**/broken.png", route => route.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/items/101", route => route.fulfill({ json: { data: item } }));
+  await page.route("**/api/items/101/*", route => route.fulfill({ json: { data: [] } }));
+  await page.goto("/game/101/fiesta");
+  const fallback = page.getByText("Imagen no disponible", { exact: true });
+  await expect(fallback).toBeVisible();
+  expect((await fallback.boundingBox())!.height).toBeGreaterThanOrEqual(192);
+  await expect(page.getByRole("button", { name: /Ver imagen ampliada/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Comprar ahora" })).toBeVisible();
+});
+
 test("the enlarged cover closes by pointer and keyboard and returns focus to the game", async ({ page }) => {
   await mockCatalog(page);
   await page.route("**/api/items/101", route => route.fulfill({ json: { data: frontPageRows[0].products[0] } }));
@@ -179,6 +242,37 @@ test("the enlarged cover closes by pointer and keyboard and returns focus to the
   await expect(cover).toBeFocused();
 });
 
+test("cover view survives moving from category to filters, game and back", async ({ page }) => {
+  await mockCatalog(page);
+  const path = "/categoria/1/fiesta";
+  const catalogPage = {
+    version: 1, kind: "category", canonicalPath: path, indexingEnabled: true,
+    page: 1, pageCount: 1, pageLinks: [], items: [], totalItems: 0,
+    category: { id: 1, name: "Fiesta" },
+  };
+  await page.route("**" + path, route => route.fulfill({
+    contentType: "text/html",
+    body: `<script id="ludo-radar-prerender-data" type="application/json">${JSON.stringify({ catalogPage })}</script>`,
+  }));
+  const products = frontPageRows[0].products;
+  await page.route("**/api/items/search-results?*", route => route.fulfill({ json: { data: products } }));
+  await page.route("**/api/items/101", route => route.fulfill({ json: { data: products[0] } }));
+  await page.route("**/api/items/101/*", route => route.fulfill({ json: { data: [] } }));
+  await page.goto("/");
+  await page.locator('header a[href="/categoria/1/fiesta"]').press("Enter");
+  const covers = page.getByRole("button", { name: "Vista de portadas" });
+  await covers.press("Enter");
+  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Filtros", exact: true }).press("Enter");
+  await page.locator("aside").getByRole("button", { name: "3", exact: true }).first().press("Enter");
+  await expect(page).toHaveURL(/\/search\?.*players=3/);
+  await expect(covers).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[aria-label="Resultados de juegos"] a[href="/game/101/fiesta"]').press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Fiesta" })).toBeVisible();
+  await page.goBack();
+  await expect(covers).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/players=3/);
+});
+
 test("filter selection survives closing the panel and resizing between layouts", async ({ page }) => {
   await mockCatalog(page);
   await page.route("**/api/items/search-results?*", route => route.fulfill({
@@ -196,6 +290,16 @@ test("filter selection survives closing the panel and resizing between layouts",
   await expect(filters).toHaveAccessibleDescription("1 filtro activo");
   await expect(players).toBeHidden();
   await expect(page.getByRole("link", { name: "Fiesta", exact: true })).toBeInViewport();
+  const results = page.locator('[aria-label="Resultados de juegos"] > a');
+  const links = () => results.evaluateAll(cards => cards.map(card => card.getAttribute("href")));
+  const original = await links();
+  await page.getByRole("button", { name: "Vista de portadas" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Vista de portadas" })).toHaveAttribute("aria-pressed", "true");
+  await expect(results.first()).toHaveCSS("flex-direction", "column");
+  expect(await links()).toEqual(original);
+  await page.getByRole("button", { name: "Vista detallada" }).click();
+  await expect(results.first()).toHaveCSS("flex-direction", "row");
+  await expect(page).toHaveURL(/players=3/);
   await filters.press("Enter");
   await expect(players).toHaveAttribute("aria-pressed", "true");
   await filters.click();

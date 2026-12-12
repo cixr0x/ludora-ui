@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CoverViewContext } from "../Root";
 import { Link, useLocation, useNavigate, useSearchParams, type NavigateOptions } from "react-router";
-import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
 import type { LudoscopioFilters } from "../api/catalog";
 import {
   loadCatalogFilterOptions,
@@ -10,7 +11,7 @@ import {
   type CatalogFilterOptions,
   type CatalogSearchResult,
 } from "../data/catalog";
-import { DISCOVERY_RESULT_LIST_CLASS, SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "../components/SearchResultCard";
+import { COVER_GRID_CLASS, DISCOVERY_RESULT_LIST_CLASS, SEARCH_RESULT_GRID_CLASS, SearchResultCard } from "../components/SearchResultCard";
 import { SiteHeader } from "../components/SiteHeader";
 import { t } from "../data/translations";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
@@ -312,6 +313,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const [categoriesCollapsed, setCategoriesCollapsed] = useState(true);
   const [mechanicsCollapsed, setMechanicsCollapsed] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [showCovers, setShowCovers] = useContext(CoverViewContext);
   const players = ludoscopioFilters ? ludoscopioFilters.players : controls.players;
   const playerOptions = players !== null && players > 6 ? [...PLAYER_OPTIONS, players] : PLAYER_OPTIONS;
   const playtimes = useMemo(() => new Set<PlaytimeKey>(ludoscopioFilters?.playtimes ?? controls.playtimes as PlaytimeKey[]),
@@ -620,7 +622,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
 
       <main className="grid w-full gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8 xl:px-14">
         {/* Filters sidebar */}
-        <aside className="h-fit min-w-0 space-y-2 lg:space-y-5 lg:rounded-2xl lg:border lg:border-neutral-800 lg:bg-neutral-900/40 lg:p-4">
+        <aside className="h-fit min-w-0 space-y-2 lg:space-y-5 lg:border-r lg:border-white/10 lg:pr-7">
           {/* Search box */}
           <div>
             <label htmlFor="catalog-search" className="mb-2 block text-sm font-semibold text-neutral-200 max-lg:sr-only">Buscar</label>
@@ -649,8 +651,29 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 lg:block">
+          <div className="flex flex-wrap items-center justify-between gap-1 lg:gap-y-3">
             <LudoscopioCallout />
+            {!isLudoscopio && (
+              <div role="group" aria-label="Vista de resultados" className="flex items-center gap-0.5 lg:w-full lg:gap-1">
+                {[
+                  { label: "Vista detallada", icon: List, covers: false },
+                  { label: "Vista de portadas", icon: LayoutGrid, covers: true },
+                ].map(({ label, icon: Icon, covers }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={showCovers === covers}
+                    onClick={() => setShowCovers(covers)}
+                    className="inline-flex size-10 items-center justify-center gap-2 rounded-full text-sm font-semibold text-neutral-400 hover:text-white aria-pressed:bg-fuchsia-500/20 aria-pressed:text-fuchsia-300 lg:flex-1"
+                  >
+                    <Icon aria-hidden="true" className="size-5" />
+                    <span className="hidden lg:inline">{covers ? "Portadas" : "Detalles"}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               aria-label="Filtros"
@@ -658,7 +681,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
               aria-controls="catalog-filters"
               aria-expanded={mobileFiltersOpen}
               onClick={() => setMobileFiltersOpen((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 text-sm font-semibold text-neutral-100 aria-expanded:border-fuchsia-400 aria-expanded:text-fuchsia-200 lg:hidden"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-neutral-800 bg-neutral-900 px-3 text-sm font-semibold text-neutral-100 aria-expanded:border-fuchsia-400 aria-expanded:text-fuchsia-200 lg:hidden"
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
               Filtros
@@ -667,7 +690,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   {panelFilterCount}<span className="sr-only">{panelFilterCount === 1 ? " filtro activo" : " filtros activos"}</span>
                 </span>
               )}
-              <ChevronDown aria-hidden="true" className={`size-4 ${mobileFiltersOpen ? "rotate-180" : ""}`} />
+              <ChevronDown aria-hidden="true" className={`size-4 max-[390px]:hidden ${mobileFiltersOpen ? "rotate-180" : ""}`} />
             </button>
           </div>
 
@@ -955,13 +978,13 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
             </div>
           ) : (
             <>
-              <div aria-label="Resultados de juegos" className={isLudoscopio ? DISCOVERY_RESULT_LIST_CLASS : SEARCH_RESULT_GRID_CLASS}>
+              <div aria-label="Resultados de juegos" className={isLudoscopio ? DISCOVERY_RESULT_LIST_CLASS : showCovers ? COVER_GRID_CLASS : SEARCH_RESULT_GRID_CLASS}>
                 {results.map((game) => (
                   <SearchResultCard
                     key={game.id}
                     game={game}
                     description={isLudoscopio ? game.shortDescription : undefined}
-                    variant={isLudoscopio ? "discovery" : "search"}
+                    variant={isLudoscopio ? "discovery" : showCovers ? "cover" : "search"}
                   />
                 ))}
               </div>

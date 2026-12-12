@@ -67,11 +67,11 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
         {games.map((game, index) => {
           const content = (
             <>
-              <div className="cover-well mb-2 size-[120px] p-2">
+              <div className="catalog-cover mb-2 size-[120px]">
                 <ImageWithFallback
                   src={game.image}
                   alt={selection ? "" : game.name}
-                  className="w-full h-full object-contain"
+                  className="max-h-full max-w-full rounded-md object-contain"
                 />
               </div>
               <p className="truncate px-1 text-center text-xs leading-snug font-semibold text-neutral-200 transition-colors group-hover/card:text-fuchsia-300">

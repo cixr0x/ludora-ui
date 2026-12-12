@@ -78,9 +78,9 @@ export function FeedbackDialog({ game }: { game?: FeedbackGame }) {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-fuchsia-300/35 bg-neutral-900 p-2 text-sm font-semibold text-neutral-100 shadow-lg transition-colors hover:border-fuchsia-300 hover:bg-neutral-800 sm:px-4"
+          className="radar-action fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 min-w-11 p-2 shadow-lg sm:px-4"
         >
-          <MessageSquareHeart className="size-5 text-fuchsia-300 sm:size-4" aria-hidden="true" />
+          <MessageSquareHeart className="size-5 sm:size-4" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Ayúdanos a mejorar</span>
         </button>
       </DialogTrigger>

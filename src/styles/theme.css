@@ -3,28 +3,22 @@
 /* Keep the existing utility scales consistent across the catalog and Radix portals. */
 @theme {
   --container-catalog: 100rem;
-  --color-neutral-50: #fafaff;
-  --color-neutral-100: #f2f2fa;
-  --color-neutral-200: #e6e6f2;
-  --color-neutral-300: #c9ccdd;
-  --color-neutral-400: #a9aec4;
-  --color-neutral-500: #969db7;
-  --color-neutral-600: #79809b;
-  --color-neutral-700: #42465d;
-  --color-neutral-800: #2b2f43;
-  --color-neutral-900: #191c2c;
-  --color-neutral-950: #0e101b;
+  --color-neutral-100: #fcfbfd;
+  --color-neutral-200: #ebe9ee;
+  --color-neutral-300: #ceccd2;
+  --color-neutral-400: #afacb6;
+  --color-neutral-500: #96939d;
+  --color-neutral-600: #75727b;
+  --color-neutral-700: #48454e;
+  --color-neutral-800: #2c2a31;
+  --color-neutral-900: #19181d;
+  --color-neutral-950: #080709;
 
-  --color-fuchsia-100: #f1ebff;
-  --color-fuchsia-200: #ddd0ff;
-  --color-fuchsia-300: #c5afff;
-  --color-fuchsia-400: #af91ff;
-  --color-fuchsia-500: #9872ff;
-  --color-fuchsia-600: #7545df;
-  --color-fuchsia-700: #6336c2;
-  --color-fuchsia-800: #492e88;
-  --color-fuchsia-900: #392967;
-  --color-fuchsia-950: #251c47;
+  --color-fuchsia-300: #f982ff;
+  --color-fuchsia-400: #ed49ff;
+  --color-fuchsia-500: #db16fb;
+  --color-fuchsia-600: #b608cc;
+  --color-fuchsia-700: #9601b2;
 }
 
 :root {
@@ -224,7 +218,7 @@
 
   .ludora-wordmark {
     color: #fff;
-    font-weight: 800;
+    font-weight: 900;
     line-height: 1;
     letter-spacing: -0.045em;
     white-space: nowrap;
@@ -237,64 +231,61 @@
 
 @layer components {
   .radar-action {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-fuchsia-300 px-4 py-2 text-sm font-bold text-neutral-950 transition-colors hover:bg-fuchsia-200 focus-visible:outline-fuchsia-200 disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-fuchsia-600 px-5 py-2 text-sm font-bold text-white transition-shadow focus-visible:outline-fuchsia-200 disabled:opacity-50;
+    background-image: linear-gradient(110deg, #8c18ef, #c400bc 85%);
+  }
+
+  .radar-action:where(:hover, :focus-visible):not(:disabled) {
+    box-shadow: 0 0 22px rgb(218 5 255 / 38%);
   }
 
   .category-arrow {
-    @apply grid size-8 flex-none place-items-center rounded-full bg-neutral-900 text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white disabled:invisible;
+    @apply grid size-8 flex-none place-items-center rounded-full text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white disabled:invisible;
   }
 
   .shelf-arrow {
-    @apply grid size-9 place-items-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-100 transition-colors enabled:hover:border-fuchsia-400 enabled:hover:text-fuchsia-300 disabled:opacity-40;
+    @apply grid size-9 place-items-center rounded-full bg-white/10 text-white transition-colors enabled:hover:bg-fuchsia-600 disabled:bg-transparent disabled:text-neutral-600;
   }
 
-  .radar-banner {
-    @apply relative isolate overflow-hidden;
-    background-color: #251e46;
+  .shelf-fade {
+    mask-image: linear-gradient(to left, transparent, black min(5vw, 4rem));
   }
 
-  .radar-banner::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image:
-      linear-gradient(90deg, #251e46 5%, rgb(37 30 70 / 90%) 38%, rgb(37 30 70 / 72%) 55%, transparent 79%),
-      url("/radar-adventure.webp");
-    background-size: cover;
-    background-position: center, 56% center;
+  .shelf-preview {
+    opacity: 0;
   }
 
-  @media (width >= 40rem) {
-    .radar-banner::before {
-      left: 30%;
-      background-image:
-        linear-gradient(90deg, #251e46 5%, transparent 55%),
-        url("/radar-adventure.webp");
-      background-position: center, 74% center;
+  a:focus-visible .shelf-preview { opacity: 1; }
+  a:focus-visible .shelf-caption { opacity: 0; }
+
+  @media (hover: hover) {
+    a:hover .shelf-preview { opacity: 1; }
+    a:hover .shelf-caption { opacity: 0; }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    a:hover :is(.shelf-preview, .shelf-caption) {
+      transition: opacity 160ms ease 300ms;
     }
   }
 
-  .cover-well {
-    @apply relative flex items-center justify-center overflow-hidden rounded-2xl border border-neutral-800 transition-colors;
-    background: linear-gradient(145deg, #22263b, var(--color-neutral-900));
+  .home-catalog {
+    background-image:
+      radial-gradient(ellipse 60% 25rem at 0 0, rgb(143 8 192 / 24%), transparent),
+      radial-gradient(ellipse 60% 20rem at 95% 0, rgb(194 0 94 / 12%), transparent);
   }
 
-  .cover-well img {
-    filter: drop-shadow(0 5px 6px rgb(0 0 0 / 30%));
-  }
-
-  :is(a, button):is(:hover, :focus-visible) .cover-well {
-    border-color: var(--color-fuchsia-400);
+  .catalog-cover {
+    @apply flex items-center justify-center;
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .cover-well img {
+    .catalog-cover img {
       transition: transform 200ms ease;
     }
 
-    :is(a, button):is(:hover, :focus-visible) .cover-well img {
-      transform: scale(1.04);
+    :is(a, button):is(:hover, :focus-visible) .catalog-cover img {
+      transform: scale(1.025);
     }
   }
 

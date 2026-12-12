@@ -5,16 +5,26 @@ import test from "node:test";
 const gameRowSource = () => readFileSync(new URL("../components/GameRow.tsx", import.meta.url), "utf8");
 const siteHeaderSource = () => readFileSync(new URL("../components/SiteHeader.tsx", import.meta.url), "utf8");
 
-test("landing row cover images round the actual image for non-square artwork", () => {
+test("landing shelves show the complete artwork at its measured aspect ratio", () => {
   const source = gameRowSource();
 
-  assert.match(
-    source,
-    /className="[^"]*max-w-full[^"]*max-h-full[^"]*rounded-\[4px\][^"]*object-contain[^"]*"/,
-  );
-  assert.match(source, /className="cover-well mb-2\.5"/);
-  assert.match(source, /<RowCoverImage cardSize=\{cardSize - 24\}/);
-  assert.doesNotMatch(source, /<img[\s\S]*className="w-full h-full object-contain"/);
+  assert.match(source, /className="block h-full w-auto max-w-full rounded-\[4px\] object-contain"/);
+  assert.match(source, /width: image\.naturalWidth, height: image\.naturalHeight/);
+  assert.match(source, /coverWidth\(height, size\.width, size\.height\)/);
+  assert.doesNotMatch(source, /cover-well|object-cover|line-clamp-2/);
+});
+
+test("each shelf can expand in place and restore its scroll position without replacing links", () => {
+  const source = gameRowSource();
+
+  assert.match(source, /aria-expanded=\{expanded\}/);
+  assert.match(source, /expanded \? "Ver menos" : "Ver todos"/);
+  assert.match(source, /grid-cols-\[repeat\(auto-fill/);
+  assert.match(source, /loading=\{expanded \|\| typeof IntersectionObserver === "undefined" \? "lazy" : "eager"\}/);
+  assert.match(source, /mounted && size === undefined/);
+  assert.match(source, /savedScroll\.current = railRef\.current\?\.scrollLeft/);
+  assert.match(source, /rail\.scrollTo\(\{ left: savedScroll\.current, behavior: "instant" \}\)/);
+  assert.match(source, /to=\{productPath\(game\.id, game\.name\)\}/);
 });
 
 test("landing search thumbnails round the actual image for non-square artwork", () => {

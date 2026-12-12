@@ -74,11 +74,11 @@ export function Browse() {
                 to={productPath(game.id, game.name)}
                 className="group flex min-w-0 flex-col rounded-2xl"
               >
-                <div className="cover-well mb-2.5 aspect-square p-3">
+                <div className="catalog-cover mb-2.5 aspect-square">
                   <ImageWithFallback
                     src={game.image}
                     alt={game.name}
-                    className="w-full h-full object-contain"
+                    className="max-h-full max-w-full rounded-md object-contain"
                   />
                 </div>
                 <p className="line-clamp-2 px-1 text-center text-sm leading-snug font-semibold text-neutral-100 transition-colors group-hover:text-fuchsia-300">

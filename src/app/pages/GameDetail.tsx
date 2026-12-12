@@ -283,6 +283,7 @@ export function GameDetail() {
   const missingPublishedRoute = publishedRoute.requestedPath === location.pathname && publishedRoute.missing;
   const [detail, setDetail] = useState<GameDetailData | undefined>(() => prerenderedDetail);
   const [offerFreshnessCheckedAt, setOfferFreshnessCheckedAt] = useState<number>();
+  const [failedCover, setFailedCover] = useState<string>();
   const [expansionGames, setExpansionGames] = useState<Game[]>(() => prerenderedDetail?.expansionGames ?? []);
   const [relatedGames, setRelatedGames] = useState<Game[]>(() => prerenderedDetail?.relatedGames ?? []);
   const [isLoading, setIsLoading] = useState(
@@ -462,6 +463,7 @@ export function GameDetail() {
   }
 
   const visibleOffers = visibleStoreOffers(detail.stores) as StoreEntry[];
+  const hasCover = Boolean(detail.image && detail.image !== failedCover);
   const hasLinkedStoreOffers = hasStoreOfferLinks(visibleOffers);
   const singleStoreOffers = visibleOffers.filter((store) => !store.isBundle);
   const bundleStoreOffers = visibleOffers.filter((store) => store.isBundle);
@@ -494,63 +496,69 @@ export function GameDetail() {
         }
       />
 
-      {/* ── Blurred backdrop hero ─────────────────────────────────────── */}
       <div className="relative w-full overflow-hidden">
-        <div className="absolute inset-0">
+        {hasCover && <div className="absolute inset-0">
           <img
             src={detail.image}
             alt=""
             aria-hidden
-            className="w-full h-full object-cover"
-            style={{ filter: "blur(24px)", transform: "scale(1.4)", opacity: 0.35 }}
+            className="h-full w-full scale-110 object-cover object-[center_35%] opacity-65"
+            style={{ filter: "blur(24px) saturate(1.5)" }}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/30 via-neutral-950/60 to-neutral-950" />
-          <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/50 via-transparent to-neutral-950/50" />
-        </div>
+          <div className="absolute inset-0 bg-linear-to-b from-neutral-950/20 via-neutral-950/70 to-neutral-950" />
+          <div className="absolute inset-0 bg-linear-to-r from-transparent to-neutral-950/70 md:via-neutral-950/60" />
+        </div>}
 
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 pt-6 md:pt-10 pb-8 md:pb-10">
-          <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start">
+        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-6 md:pt-10 pb-8 md:pb-10">
+          <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start lg:gap-12">
           {/* Cover image + Buy now */}
-          <div className="flex-none flex flex-col items-stretch gap-3 self-center md:self-start" style={{ width: 176 }}>
-            <Dialog.Root key={detail.id}>
-              <Dialog.Trigger asChild>
-                <button
-                  type="button"
-                  aria-label={`Ver imagen ampliada de ${detail.name}`}
-                  className="group flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-md transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-neutral-950"
-                  style={{ height: 176 }}
-                >
-                  <div className="relative inline-flex max-h-full max-w-full">
+          <div className="flex w-full max-w-xs flex-none flex-col items-stretch gap-3 self-center md:self-start md:w-52 lg:w-72">
+            {!hasCover ? (
+              <div className="relative grid h-48 place-items-center rounded-lg bg-neutral-900 text-sm text-neutral-400 md:h-52 lg:h-72">
+                Imagen no disponible
+                {detail.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
+              </div>
+            ) : (
+              <Dialog.Root key={detail.id}>
+                <Dialog.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Ver imagen ampliada de ${detail.name}`}
+                    className="group flex h-48 w-full cursor-pointer items-center justify-center rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-neutral-950 md:h-52 lg:h-72"
+                  >
+                    <div className="relative inline-flex max-h-full max-w-full motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]">
+                      <img
+                        src={detail.image}
+                        alt={detail.name}
+                        onError={() => setFailedCover(detail.image)}
+                        className="block max-h-48 max-w-full rounded-md object-contain shadow-2xl md:max-h-52 lg:max-h-72"
+                      />
+                      {detail.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
+                    </div>
+                  </button>
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                  <Dialog.Overlay className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm" />
+                  <Dialog.Content
+                    aria-describedby={undefined}
+                    className="fixed top-1/2 left-1/2 z-60 w-max -translate-x-1/2 -translate-y-1/2"
+                  >
+                    <Dialog.Title className="sr-only">Imagen ampliada de {detail.name}</Dialog.Title>
+                    <Dialog.Close
+                      aria-label="Cerrar imagen ampliada"
+                      className="absolute -top-12 right-0 z-10 grid size-11 place-items-center rounded-full bg-neutral-900 text-white hover:bg-neutral-800"
+                    >
+                      <X aria-hidden="true" className="size-5" />
+                    </Dialog.Close>
                     <ImageWithFallback
                       src={detail.image}
                       alt={detail.name}
-                      className="block max-h-full max-w-full rounded-lg object-contain"
+                      className="max-h-[min(70dvh,calc(100dvh-7rem))] max-w-[calc(100vw-3rem)] rounded-lg object-contain shadow-2xl md:max-h-[50dvh] md:max-w-[50vw]"
                     />
-                    {detail.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
-                  </div>
-                </button>
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm" />
-                <Dialog.Content
-                  aria-describedby={undefined}
-                  className="fixed top-1/2 left-1/2 z-60 w-max -translate-x-1/2 -translate-y-1/2"
-                >
-                  <Dialog.Title className="sr-only">Imagen ampliada de {detail.name}</Dialog.Title>
-                  <Dialog.Close
-                    aria-label="Cerrar imagen ampliada"
-                    className="absolute -top-12 right-0 z-10 grid size-11 place-items-center rounded-full bg-neutral-900 text-white hover:bg-neutral-800"
-                  >
-                    <X aria-hidden="true" className="size-5" />
-                  </Dialog.Close>
-                  <ImageWithFallback
-                    src={detail.image}
-                    alt={detail.name}
-                    className="max-h-[min(70dvh,calc(100dvh-7rem))] max-w-[calc(100vw-3rem)] rounded-lg object-contain shadow-2xl md:max-h-[50dvh] md:max-w-[50vw]"
-                  />
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+                  </Dialog.Content>
+                </Dialog.Portal>
+              </Dialog.Root>
+            )}
             {hasLinkedStoreOffers ? (
               <button
                 type="button"
@@ -564,7 +572,7 @@ export function GameDetail() {
               <button
                 type="button"
                 disabled
-                className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 text-sm text-neutral-500"
+                  className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full border border-neutral-800 bg-neutral-900 text-sm text-neutral-500"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
                 Comprar ahora
@@ -574,11 +582,11 @@ export function GameDetail() {
           </div>
 
           {/* Info */}
-          <div className="flex-1 flex flex-col gap-4 min-w-0">
+          <div className="flex-1 flex flex-col gap-5 min-w-0">
             {/* Title + rating */}
             <div>
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2 md:gap-4 mb-1">
-                <h1 className="text-2xl leading-tight font-bold text-white sm:text-3xl">{detail.name}</h1>
+                <h1 className="text-[1.75rem] leading-tight font-extrabold text-balance text-white sm:text-3xl lg:text-[2.5rem]">{detail.name}</h1>
                 <span className="mt-1 inline-flex flex-none items-center gap-2" style={{ fontSize: "1.35rem" }}>
                   {detail.bggId && (
                     <a
@@ -630,6 +638,27 @@ export function GameDetail() {
               </div>
             )}
 
+            <dl className="flex flex-wrap gap-x-4 gap-y-4 border-y border-white/15 py-4 sm:gap-x-8">
+              <div>
+                <dt className="mb-1 text-sm text-neutral-300">Jugadores</dt>
+                <dd className="flex items-center gap-2 text-lg font-bold text-white">
+                  <Users aria-hidden="true" className="size-5 text-fuchsia-400" />
+                  {detail.players}
+                </dd>
+              </div>
+              <div>
+                <dt className="mb-1 text-sm text-neutral-300">Duración</dt>
+                <dd className="flex items-center gap-2 text-lg font-bold text-white">
+                  <Clock aria-hidden="true" className="size-5 text-fuchsia-400" />
+                  {detail.playTime}
+                </dd>
+              </div>
+              <div>
+                <dt className="mb-1 text-sm text-neutral-300">Complejidad</dt>
+                <dd className="flex min-h-7 items-center"><ComplexityBar value={detail.complexity} /></dd>
+              </div>
+            </dl>
+
             {/* Categories */}
             <div>
               <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1.5">Categorías</p>
@@ -652,31 +681,12 @@ export function GameDetail() {
               />
             </div>
 
-            {/* Stats row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-4">
-              <div>
-                <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Jugadores</p>
-                <p className="text-white text-sm flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-fuchsia-400 flex-none" />
-                  {detail.players}
-                </p>
-              </div>
-              <div>
-                <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Duración</p>
-                <p className="text-white text-sm flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-fuchsia-400 flex-none" />
-                  {detail.playTime}
-                </p>
-              </div>
-              <div>
-                <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Complejidad</p>
-                <ComplexityBar value={detail.complexity} />
-              </div>
+            <div className="space-y-4">
               <div>
                 <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Diseñador</p>
                 <p className="text-white text-sm">{detail.designer}</p>
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Editorial</p>
                 <ExpandablePublisherList publisher={detail.publisher} />
               </div>
@@ -686,13 +696,13 @@ export function GameDetail() {
         </div>{/* end relative z-10 */}
       </div>{/* end backdrop */}
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 pb-10 flex flex-col gap-8 md:gap-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pb-10 flex flex-col gap-8 md:gap-10">
 
         {/* ── Description + Tutorial side by side ──────────────────────── */}
         <div className="flex flex-col md:flex-row gap-8 md:gap-10 items-stretch md:items-start">
           <div className="flex-1 min-w-0">
-            <h2 className="text-white mb-4">Acerca de</h2>
-            <div className="space-y-5">
+            <h2 className="text-white mb-4 text-2xl font-bold">Acerca de</h2>
+            <div className="max-w-prose space-y-5">
               {detail.description.map((para, i) => (
                 <p key={i} className="text-neutral-300 leading-loose">{para}</p>
               ))}

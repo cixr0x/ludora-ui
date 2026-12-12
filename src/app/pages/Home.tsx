@@ -47,7 +47,8 @@ export function Home() {
       <SiteHeader />
 
       {/* Main content */}
-      <main className="mx-auto max-w-catalog pt-4 pb-10 md:pt-8 md:pb-16">
+      <main className="home-catalog mx-auto max-w-catalog pt-3 pb-10 md:pt-5 md:pb-16">
+        <h1 className="sr-only">Juegos de mesa en México</h1>
         {featuredGames.length > 0 && (
           <div hidden>
             <h2 className="text-lg font-semibold">Juegos destacados</h2>
@@ -64,7 +65,7 @@ export function Home() {
         )}
         <HomeEventBanner />
         {isLudoscopioCalloutVisible && (
-          <div className="px-3 mb-4 md:px-14 md:mb-7">
+          <div className="px-3 mb-3 md:px-14 md:mb-4">
             <LudoscopioCallout onDismiss={handleLudoscopioDismiss} />
           </div>
         )}

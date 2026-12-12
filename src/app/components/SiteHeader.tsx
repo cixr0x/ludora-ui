@@ -204,7 +204,7 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
           <div className="relative min-w-0 flex-1 md:flex-none">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 transition-colors focus-within:border-fuchsia-400 focus-within:ring-2 focus-within:ring-fuchsia-500/20 sm:px-4 md:w-auto"
+              className="flex min-h-11 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-2 transition-colors focus-within:border-fuchsia-400 focus-within:ring-2 focus-within:ring-fuchsia-500/20 sm:px-4 md:w-auto"
             >
               <Search className="w-4 h-4 flex-none text-neutral-400" />
               <input
@@ -253,6 +253,12 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
       </nav>
       {contextBar ?? (
         <nav aria-label="Categorías de juegos" className="mx-auto max-w-catalog flex items-center gap-1 px-2 pb-2 md:gap-3 md:px-8 xl:px-14">
+          <Link
+            to="/categorias"
+            className="hidden border-r border-white/15 pr-4 text-sm font-bold text-white transition-colors hover:text-fuchsia-300 md:inline-flex"
+          >
+            Categorías
+          </Link>
           <button
             onClick={() => scrollGenre("left")}
             aria-label="Desplazar a la izquierda"

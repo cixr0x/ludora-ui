@@ -44,11 +44,11 @@ test("GameDetail expansion parent label keeps plain detail text styling", () => 
   assert.match(source, /text-neutral-500 text-xs uppercase tracking-wider/);
 });
 
-test("GameDetail stacks product stats on narrow viewports", () => {
+test("GameDetail wraps player count, duration and complexity ahead of categories and credits", () => {
   const source = gameDetailSource();
 
-  assert.match(source, /grid grid-cols-1 sm:grid-cols-2/);
-  assert.match(source, /className="sm:col-span-2"/);
+  assert.match(source, /<dl className="flex flex-wrap[\s\S]*Jugadores[\s\S]*Duración[\s\S]*Complejidad[\s\S]*Categorías[\s\S]*Diseñador/);
+  assert.match(source, /Diseñador[\s\S]*Editorial[\s\S]*<ExpandablePublisherList/);
 });
 
 test("GameDetail uses a stacked mobile hero while preserving desktop row layout", () => {
@@ -79,7 +79,7 @@ test("GameDetail image overlay expands for mobile and keeps desktop half-screen 
 test("GameDetail uses a lighter blur for the cover backdrop", () => {
   const source = gameDetailSource();
 
-  assert.match(source, /filter: "blur\(24px\)"/);
+  assert.match(source, /filter: "blur\(24px\) saturate\(1\.5\)"/);
   assert.doesNotMatch(source, /blur\(72px\)/);
 });
 

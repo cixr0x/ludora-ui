@@ -60,7 +60,7 @@ export function ProductShare({ detail, canonicalPath }: { detail: GameDetail; ca
         <button
           type="button"
           aria-label={`Compartir ${detail.name}`}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 py-2 text-sm text-neutral-200 transition-colors hover:border-fuchsia-400/60 hover:bg-neutral-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-black/40 py-2 text-sm font-bold text-white transition-colors hover:border-fuchsia-400/60 hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400"
         >
           <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
           Compartir
