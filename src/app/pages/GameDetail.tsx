@@ -23,6 +23,7 @@ import { productPath } from "../utils/productRoutes.js";
 import { visibleStoreOffers } from "../utils/offerSeo.js";
 import { formatStorePrice } from "../utils/priceFormat.js";
 import { categoryPath } from "../utils/catalogSeo.js";
+import { fetchTikTokCreatorName, tiktokProfileUrl } from "../utils/tutorialLinks.js";
 import type { FeedbackOutletContext } from "../Root";
 
 const BGG_PRIMARY_LOGO_URL = "/bgg-primary-logo-reverse.svg";
@@ -137,9 +138,38 @@ function TagPills({
   );
 }
 
+function TikTokCreatorCredit({ user, profileUrl }: { user: string; profileUrl: string }) {
+  const [creatorName, setCreatorName] = useState<string>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTikTokCreatorName(profileUrl, controller.signal)
+      .then(name => { if (!controller.signal.aborted) setCreatorName(name); })
+      .catch(() => { /* The handle stays visible if TikTok's metadata is unavailable. */ });
+    return () => controller.abort();
+  }, [profileUrl]);
+
+  const linkClassName = "text-fuchsia-300 hover:text-fuchsia-200";
+  return (
+    <p className="text-sm leading-snug text-neutral-500">
+      {creatorName && (
+        <>
+          {"Reseña por '"}
+          <a href={profileUrl} target="_blank" rel="noreferrer" className={linkClassName}>{creatorName}</a>
+          {"'."}
+          <br />
+        </>
+      )}
+      ¡No olviden seguir a{" "}
+      <a href={profileUrl} target="_blank" rel="noreferrer" className={linkClassName}>@{user}</a>{" "}
+      para más contenido!
+    </p>
+  );
+}
+
 function TikTokEmbed({ tiktokId, tiktokUser, gameName }: { tiktokId: string; tiktokUser?: string; gameName: string }) {
   const tiktokPlayerUrl = `https://www.tiktok.com/player/v1/${tiktokId}?description=0&music_info=0&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1`;
-  const tiktokProfileUrl = tiktokUser ? `https://www.tiktok.com/@${tiktokUser}` : "";
+  const profileUrl = tiktokProfileUrl(tiktokUser);
 
   return (
     <div className="flex flex-none w-full md:w-[325px] max-w-[325px] flex-col gap-2 self-center md:self-auto">
@@ -156,18 +186,8 @@ function TikTokEmbed({ tiktokId, tiktokUser, gameName }: { tiktokId: string; tik
           style={{ border: "none" }}
         />
       </div>
-      {tiktokProfileUrl && (
-        <p className="text-sm leading-snug text-neutral-500">
-          Gracias a{" "}
-          <a href={tiktokProfileUrl} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:text-fuchsia-200">
-            @{tiktokUser}
-          </a>
-          . No olviden{" "}
-          <a href={tiktokProfileUrl} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:text-fuchsia-200">
-            seguirlos
-          </a>{" "}
-          para más contenido!
-        </p>
+      {tiktokUser && profileUrl && (
+        <TikTokCreatorCredit key={profileUrl} user={tiktokUser} profileUrl={profileUrl} />
       )}
     </div>
   );

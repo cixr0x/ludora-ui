@@ -13,7 +13,7 @@ export function tiktokTutorialFromUrl(url) {
   try {
     const parsed = new URL(url);
     const hostname = parsed.hostname.toLowerCase();
-    if (!hostname.endsWith("tiktok.com")) return undefined;
+    if (hostname !== "tiktok.com" && !hostname.endsWith(".tiktok.com")) return undefined;
 
     const pathParts = parsed.pathname.split("/").filter(Boolean);
     const videoIndex = pathParts.indexOf("video");
@@ -25,4 +25,24 @@ export function tiktokTutorialFromUrl(url) {
   } catch {
     return undefined;
   }
+}
+
+export function tiktokProfileUrl(user) {
+  if (typeof user !== "string" || !/^[\w.]+$/.test(user)) return undefined;
+  return `https://www.tiktok.com/@${user}`;
+}
+
+export async function fetchTikTokCreatorName(profileUrl, signal) {
+  const lookupUrl = new URL("https://www.tiktok.com/oembed");
+  lookupUrl.searchParams.set("url", profileUrl);
+
+  const response = await fetch(lookupUrl, { credentials: "omit", referrerPolicy: "no-referrer", signal });
+  if (!response.ok) return undefined;
+
+  const creator = await response.json();
+  const authorUrl = creator?.author_url;
+  if (typeof authorUrl !== "string" || authorUrl.replace(/\/$/, "").toLowerCase() !== profileUrl.toLowerCase()) {
+    return undefined;
+  }
+  return typeof creator.author_name === "string" ? creator.author_name.trim() || undefined : undefined;
 }

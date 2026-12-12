@@ -63,16 +63,14 @@ test("game detail hides the TikTok player when no linked tutorial exists", () =>
   assert.doesNotMatch(source, /@ludora/);
 });
 
-test("game detail thanks and links to the TikTok tutorial creator", () => {
+test("game detail credits the TikTok creator and links the display name and handle", () => {
   const source = readFileSync(new URL("../pages/GameDetail.tsx", import.meta.url), "utf8");
 
-  assert.match(source, /Gracias a/);
-  assert.match(source, /No olviden/);
-  assert.match(source, /seguirlos/);
-  assert.match(source, /para m(?:a|\u00e1)s contenido!/u);
+  assert.match(source, /\{creatorName && \([\s\S]*?Reseña por '[\s\S]*?\{creatorName\}[\s\S]*?<br \/>/);
+  assert.match(source, /¡No olviden seguir a\{" "\}[\s\S]*?@\{user\}[\s\S]*?para más contenido!/u);
   assert.match(source, /className="text-sm leading-snug text-neutral-500"/);
-  assert.match(source, /https:\/\/www\.tiktok\.com\/@\$\{tiktokUser\}/);
-  assert.equal(source.match(/href=\{tiktokProfileUrl\}/g)?.length, 2);
+  assert.match(source, /<TikTokCreatorCredit key=\{profileUrl\} user=\{tiktokUser\} profileUrl=\{profileUrl\} \/>/);
+  assert.equal(source.match(/href=\{profileUrl\}/g)?.length, 2);
 });
 
 test("game detail highlights the enabled buy-now button while keeping disabled state neutral", () => {
