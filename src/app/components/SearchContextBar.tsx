@@ -12,17 +12,17 @@ export function SearchContextBar({ children, radarActive }: SearchContextBarProp
   const navigate = useNavigate();
 
   return (
-    <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/5 px-4 py-2 sm:px-8">
+    <div className="mx-auto flex min-h-12 max-w-catalog flex-wrap items-center gap-x-2 gap-y-2 border-t border-white/5 px-4 py-2 sm:gap-x-4 sm:px-8 xl:px-14">
       <button
         onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"))}
-        className="flex items-center gap-2 text-neutral-400 hover:text-white transition-colors"
+        className="flex min-h-8 items-center gap-1 text-neutral-400 hover:text-white transition-colors sm:gap-2"
       >
         <ArrowLeft className="w-4 h-4" />
         <span className="text-sm">Volver</span>
       </button>
-      <span className="text-neutral-700">|</span>
-      <SlidersHorizontal className="w-4 h-4 text-fuchsia-400" />
-      <span className="text-white text-sm">Encuentra tu próximo juego</span>
+      <span aria-hidden="true" className={`h-4 w-px bg-neutral-700 ${children ? "max-lg:hidden" : ""}`} />
+      <SlidersHorizontal aria-hidden="true" className="hidden size-4 text-fuchsia-400 lg:block" />
+      <span className={`text-sm font-semibold text-white ${children ? "max-lg:sr-only" : ""}`}>Encuentra tu próximo juego</span>
       {children}
       {radarActive !== undefined && <ExploreTabs radarActive={radarActive} />}
     </div>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Link } from "react-router";
 import { productPath } from "../utils/productRoutes.js";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import type { Game } from "../data/games";
 import {
   getBufferedRowImageIds,
@@ -25,8 +25,8 @@ const DESKTOP_CARD_SIZE = 168;
 const DESKTOP_CARD_GAP = 16;
 const MOBILE_CARD_SIZE = 132;
 const MOBILE_CARD_GAP = 10;
-const DESKTOP_ROW_BODY_EXTRA_HEIGHT = 42;
-const MOBILE_ROW_BODY_EXTRA_HEIGHT = 36;
+// Reserve two title lines and an optional alternate title before covers load.
+const ROW_BODY_EXTRA_HEIGHT = 68;
 const HORIZONTAL_PRELOAD_PX = 720;
 const ROW_VERTICAL_PRELOAD_PX = 520;
 const ROW_PRELOAD_ROOT_MARGIN = `0px 0px ${ROW_VERTICAL_PRELOAD_PX}px 0px`;
@@ -117,11 +117,14 @@ function RowCoverImage({ cardSize, game, imageId, onSettled }: RowCoverImageProp
   if (didError) {
     return (
       <div
-        className="w-full h-full object-contain"
+        className="grid size-full place-items-center text-neutral-500"
+        role="img"
         aria-label="No se pudo cargar la imagen"
         data-original-url={game.image}
         data-row-cover-settled="error"
-      />
+      >
+        <ImageOff aria-hidden="true" />
+      </div>
     );
   }
 
@@ -152,11 +155,22 @@ function RowCoverPlaceholder({
 }) {
   return (
     <div
-      className={`game-cover-placeholder rounded-[4px] animate-pulse ${overlay ? "absolute inset-0" : "mb-1.5"}`}
+      className={`game-cover-placeholder rounded-2xl motion-safe:animate-pulse ${overlay ? "absolute inset-0" : "mb-2.5"}`}
       style={overlay ? undefined : { width: cardSize, height: cardSize }}
       data-original-url={game.image}
       data-row-image-placeholder="true"
     />
+  );
+}
+
+function RowCaption({ game }: { game: Game }) {
+  return (
+    <div className="px-1 text-center">
+      <p className="line-clamp-2 text-sm leading-snug font-semibold wrap-anywhere text-neutral-100 transition-colors group-hover/card:text-fuchsia-300">
+        {game.name}
+      </p>
+      {game.altTitle && <p className="mt-0.5 truncate text-xs text-neutral-400">{game.altTitle}</p>}
+    </div>
   );
 }
 
@@ -169,8 +183,7 @@ function RowPendingImageCard({ cardSize, game }: { cardSize: number; game: Game 
       data-row-image-placeholder-card="true"
     >
       <RowCoverPlaceholder cardSize={cardSize} game={game} />
-      <p className="text-gray-300 text-sm text-center truncate px-1 leading-snug">{game.name}</p>
-      {game.altTitle && <p className="text-neutral-500 text-xs text-center mt-0.5 truncate px-1">{game.altTitle}</p>}
+      <RowCaption game={game} />
     </div>
   );
 }
@@ -202,23 +215,19 @@ function RowLoadedImageCard({
   return (
     <Link
       to={productPath(game.id, game.name)}
-      className="flex-none group/card"
+      aria-label={game.name}
+      title={game.name}
+      className="group/card flex-none rounded-2xl focus-visible:-outline-offset-2"
       style={{ width: cardSize }}
     >
       <div
-        className="relative flex items-center justify-center rounded-[4px] overflow-hidden mb-1.5"
+        className="cover-well mb-2.5"
         style={{ width: cardSize, height: cardSize }}
       >
-        <RowCoverImage cardSize={cardSize} game={game} imageId={imageId} onSettled={onSettled} />
+        <RowCoverImage cardSize={cardSize - 24} game={game} imageId={imageId} onSettled={onSettled} />
         {showPlaceholder && <RowCoverPlaceholder cardSize={cardSize} game={game} overlay />}
-        <div className="absolute inset-0 bg-black/0 group-hover/card:bg-black/20 transition-colors duration-300" />
       </div>
-      <p className="text-gray-300 text-sm text-center group-hover/card:text-white transition-colors truncate px-1 leading-snug">
-        {game.name}
-      </p>
-      {game.altTitle && (
-        <p className="text-neutral-500 text-xs text-center mt-0.5 truncate px-1">{game.altTitle}</p>
-      )}
+      <RowCaption game={game} />
     </Link>
   );
 }
@@ -244,8 +253,7 @@ export function GameRow({ title, games }: GameRowProps) {
   const isMobile = useIsMobile();
   const cardSize = isMobile ? MOBILE_CARD_SIZE : DESKTOP_CARD_SIZE;
   const cardGap = isMobile ? MOBILE_CARD_GAP : DESKTOP_CARD_GAP;
-  const rowBodyMinHeight =
-    cardSize + (isMobile ? MOBILE_ROW_BODY_EXTRA_HEIGHT : DESKTOP_ROW_BODY_EXTRA_HEIGHT);
+  const rowBodyMinHeight = cardSize + ROW_BODY_EXTRA_HEIGHT;
   const rowContainerRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const mountedImageIdsRef = useRef<Set<string>>(new Set());
@@ -390,8 +398,13 @@ export function GameRow({ title, games }: GameRowProps) {
     const el = rowRef.current;
     if (!el) return;
     el.addEventListener("scroll", updateScrollState, { passive: true });
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateScrollState) : null;
+    observer?.observe(el);
     updateScrollState();
-    return () => el.removeEventListener("scroll", updateScrollState);
+    return () => {
+      observer?.disconnect();
+      el.removeEventListener("scroll", updateScrollState);
+    };
   }, [updateScrollState]);
 
   useEffect(() => {
@@ -440,90 +453,89 @@ export function GameRow({ title, games }: GameRowProps) {
   }, [isRowReady, isRowVisible]);
 
   const scroll = (dir: "left" | "right") => {
-    rowRef.current?.scrollBy({
-      left: dir === "left" ? -HORIZONTAL_PRELOAD_PX : HORIZONTAL_PRELOAD_PX,
-      behavior: "smooth",
-    });
+    const row = rowRef.current;
+    if (!row) return;
+    const step = cardSize + cardGap;
+    const pageSize = Math.max(1, Math.floor(row.clientWidth / step) - 1);
+    row.scrollBy({ left: (dir === "left" ? -1 : 1) * pageSize * step });
   };
 
   return (
-    <div ref={rowContainerRef} className="mb-3 md:mb-5">
-      <h2 className="px-3 mb-1 text-white tracking-wide md:px-14 md:mb-1.5">{title}</h2>
-
-      <div className="relative group/row">
-        {/* Left arrow */}
-        {isRowReady && canScrollLeft && (
-          <button
-            onClick={() => scroll("left")}
-            aria-label="Desplazar a la izquierda"
-            className="absolute left-0 top-0 bottom-1 z-20 hidden w-14 items-center justify-center bg-gradient-to-r from-neutral-950/95 to-transparent opacity-0 transition-opacity duration-200 group-hover/row:opacity-100 md:flex"
-          >
-            <ChevronLeft className="w-9 h-9 text-white drop-shadow-lg" strokeWidth={2.5} />
-          </button>
-        )}
-
-        {/* Scrollable row */}
-        <div
-          ref={rowRef}
-          className="overflow-x-auto px-3 pb-1 md:px-14"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-        >
-          <div
-            className="relative"
-            style={{
-              width: isRowReady ? "max-content" : "100%",
-              minWidth: "100%",
-              minHeight: rowBodyMinHeight,
-            }}
-          >
-            {isRowReady && (
-              <div
-                className={`game-row-content flex gap-2.5 md:gap-4 ${isRowVisible ? "game-row-content--visible" : ""}`}
-                data-row-image-status={isRowVisible ? "visible" : "hidden"}
-                data-row-mounted-count={mountedImageIds.size}
-                data-row-buffered-count={bufferedImageIds.length}
-                data-row-visible-count={visibleImageIds.length}
-                data-row-pending-visible-count={pendingVisibleImageIds.length}
-                data-row-dom-settled-count={settledImageIds.size}
-              >
-                {rowItems.map(({ game, id }) => {
-                  const shouldMountImage = mountedImageIds.has(id);
-                  const shouldRenderPlaceholder = pendingVisibleImageIdSet.has(id);
-
-                  return shouldMountImage ? (
-                    <RowLoadedImageCard
-                      key={game.id}
-                      cardSize={cardSize}
-                      game={game}
-                      imageId={id}
-                      onSettled={markImageSettled}
-                      showPlaceholder={shouldRenderPlaceholder}
-                    />
-                  ) : shouldRenderPlaceholder ? (
-                    <RowPendingImageCard
-                      key={game.id}
-                      cardSize={cardSize}
-                      game={game}
-                    />
-                  ) : (
-                    <RowCardSpacer key={game.id} cardSize={cardSize} game={game} />
-                  );
-                })}
-              </div>
-            )}
+    <div ref={rowContainerRef} className="mb-2 md:mb-4">
+      <div className="mb-3 flex items-center justify-between gap-3 px-3 md:mb-4 md:min-h-9 md:px-14">
+        <h2 className="text-xl font-bold md:text-2xl">{title}</h2>
+        {isRowReady && (canScrollLeft || canScrollRight) && (
+          <div role="group" aria-label={title} className="hidden gap-2 md:flex">
+            <button
+              onClick={() => scroll("left")}
+              disabled={!canScrollLeft}
+              aria-label="Desplazar a la izquierda"
+              className="shelf-arrow"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <button
+              onClick={() => scroll("right")}
+              disabled={!canScrollRight}
+              aria-label="Desplazar a la derecha"
+              className="shelf-arrow"
+            >
+              <ChevronRight className="size-5" />
+            </button>
           </div>
-        </div>
-
-        {/* Right arrow */}
-        {isRowReady && canScrollRight && (
-          <button
-            onClick={() => scroll("right")}
-            aria-label="Desplazar a la derecha"
-            className="absolute right-0 top-0 bottom-1 z-20 hidden w-14 items-center justify-center bg-gradient-to-l from-neutral-950/95 to-transparent opacity-0 transition-opacity duration-200 group-hover/row:opacity-100 md:flex"
-          >
-            <ChevronRight className="w-9 h-9 text-white drop-shadow-lg" strokeWidth={2.5} />
-          </button>
         )}
+      </div>
+      {/* Scrollable row */}
+      <div
+        ref={rowRef}
+        className="overflow-x-auto px-3 pb-1 md:px-14 motion-safe:scroll-smooth"
+        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+      >
+        <div
+          className="relative"
+          style={{
+            width: isRowReady ? "max-content" : "100%",
+            minWidth: "100%",
+            minHeight: rowBodyMinHeight,
+          }}
+        >
+          {isRowReady && (
+            <div
+              className={`game-row-content flex ${isRowVisible ? "game-row-content--visible" : ""}`}
+              style={{ gap: cardGap }}
+              data-row-image-status={isRowVisible ? "visible" : "hidden"}
+              data-row-mounted-count={mountedImageIds.size}
+              data-row-buffered-count={bufferedImageIds.length}
+              data-row-visible-count={visibleImageIds.length}
+              data-row-pending-visible-count={pendingVisibleImageIds.length}
+              data-row-dom-settled-count={settledImageIds.size}
+            >
+              {rowItems.map(({ game, id }) => {
+                const shouldMountImage = mountedImageIds.has(id);
+                const shouldRenderPlaceholder = pendingVisibleImageIdSet.has(id);
+
+                return shouldMountImage ? (
+                  <RowLoadedImageCard
+                    key={game.id}
+                    cardSize={cardSize}
+                    game={game}
+                    imageId={id}
+                    onSettled={markImageSettled}
+                    showPlaceholder={shouldRenderPlaceholder}
+                  />
+                ) : shouldRenderPlaceholder ? (
+                  <RowPendingImageCard
+                    key={game.id}
+                    cardSize={cardSize}
+                    game={game}
+                  />
+                ) : (
+                  <RowCardSpacer key={game.id} cardSize={cardSize} game={game} />
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

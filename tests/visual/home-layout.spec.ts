@@ -129,3 +129,78 @@ test("home catalog keeps its responsive visual layout", async ({ page }) => {
     scale: "css",
   });
 });
+
+test("long shelves load the last game at enlarged text sizes", async ({ page }) => {
+  await mockCatalog(page);
+  const products = Array.from({ length: 150 }, (_, index) => game(index + 1, `Juego ${index + 1}`, "#4338ca"));
+  await page.route("**/api/front-page", route => route.fulfill({
+    json: { data: [{ ...frontPageRows[0], products }] },
+  }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 24px; }" });
+  const shelf = page.locator('[data-row-image-status="visible"]');
+  await expect(shelf).toBeVisible();
+  const next = page.getByRole("main").getByRole("button", { name: "Desplazar a la derecha" });
+  if (page.viewportSize()!.width >= 768) {
+    await next.press("Enter");
+    await expect(page.getByRole("main").getByRole("button", { name: "Desplazar a la izquierda" })).toBeEnabled();
+  }
+  await shelf.evaluate(row => {
+    const rail = row.parentElement!.parentElement!;
+    rail.scrollLeft = rail.scrollWidth;
+  });
+  const last = shelf.getByRole("link", { name: "Juego 150" });
+  await expect(last).toBeInViewport();
+  await expect(last.getByRole("img")).toBeVisible();
+  await expect(shelf).toHaveAttribute("data-row-pending-visible-count", "0");
+});
+
+test("the enlarged cover closes by pointer and keyboard and returns focus to the game", async ({ page }) => {
+  await mockCatalog(page);
+  await page.route("**/api/items/101", route => route.fulfill({ json: { data: frontPageRows[0].products[0] } }));
+  await page.route("**/api/items/101/*", route => route.fulfill({ json: { data: [] } }));
+  await page.goto("/game/101/fiesta");
+  const cover = page.getByRole("button", { name: "Ver imagen ampliada de Fiesta" });
+  const dialog = page.getByRole("dialog", { name: "Imagen ampliada de Fiesta" });
+  await cover.click();
+  await dialog.getByRole("button", { name: "Cerrar imagen ampliada" }).click();
+  await expect(cover).toBeFocused();
+  await cover.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("img", { name: "Fiesta" }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(cover).toBeFocused();
+  await cover.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(cover).toBeFocused();
+});
+
+test("filter selection survives closing the panel and resizing between layouts", async ({ page }) => {
+  await mockCatalog(page);
+  await page.route("**/api/items/search-results?*", route => route.fulfill({
+    json: { data: frontPageRows[0].products },
+  }));
+  await page.goto("/search");
+  const filters = page.getByRole("button", { name: "Filtros", exact: true });
+  const players = page.locator("aside").getByRole("button", { name: "3", exact: true }).first();
+  if (page.viewportSize()!.width < 1024) await filters.click();
+  await players.click();
+  await expect(page).toHaveURL(/players=3/);
+  await expect(players).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (await filters.getAttribute("aria-expanded") === "true") await filters.click();
+  await expect(filters).toHaveAccessibleDescription("1 filtro activo");
+  await expect(players).toBeHidden();
+  await expect(page.getByRole("link", { name: "Fiesta", exact: true })).toBeInViewport();
+  await filters.press("Enter");
+  await expect(players).toHaveAttribute("aria-pressed", "true");
+  await filters.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(filters).toBeHidden();
+  await expect(players).toBeVisible();
+  await expect(players).toHaveAttribute("aria-pressed", "true");
+});

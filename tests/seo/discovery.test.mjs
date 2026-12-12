@@ -448,7 +448,7 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     const sections = page.getByRole("navigation", { name: "Secciones de Explorar" });
     const contextBar = page.getByText("Encuentra tu próximo juego", { exact: true }).locator("..");
     const contextSections = contextBar.locator(sections);
-    const homeCallout = page.getByRole("main").getByRole("link", { name: "Ludo Radar", exact: true });
+    const homeCallout = page.getByRole("main").getByRole("link", { name: "Probar Ludo Radar", exact: true });
     await page.goto(origin);
     await expect(homeCallout).toHaveAttribute("href", "/search?tab=radar");
     await homeCallout.click();

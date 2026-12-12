@@ -30,6 +30,7 @@ async function configure(page, categoryOption = { id: 7, name: "Estrategia" }, s
 }
 
 async function visibleUi(page, excludeExploreSwitch = false) {
+  await page.evaluate(() => document.fonts.ready);
   return page.evaluate(switchLabel => {
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent.trim() || null;
@@ -368,7 +369,9 @@ test("a restored v2 search reapplies historical URL filters to the server", { ti
     await page.reload();
     await expect(page.getByText("Coincidencia para cuatro jugadores", { exact: true })).toBeVisible();
     await expect(page.getByText("Resultado guardado", { exact: true })).toHaveCount(0);
-    assert.deepEqual(refinements, [{ ...emptyFilters, players: 4, theme: savedSession.prompt }]);
+    assert.deepEqual(refinements, [{
+      ...emptyFilters, players: 4, theme: savedSession.prompt, suggestedCategoryIds: [], suggestedMechanicIds: [],
+    }]);
   } finally { await browser.close(); await server.close(); }
 });
 
@@ -524,6 +527,8 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["mobile", 390, 844
       await search.route("**/api/items/**", async route => { await gate; await route.fulfill({ json: { data: [] } }); });
       await search.goto(origin + "/search?category_ids=7");
       await search.getByText("Cargando catálogo...", { exact: true }).waitFor();
+      // Match the server-only category page, where the client notice never mounts.
+      await search.getByRole("region", { name: "Uso de cookies" }).getByRole("button", { name: "Aceptar" }).click();
       const expected = await categoryParitySnapshot(search);
       const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height } });
       const page = await context.newPage();

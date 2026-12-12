@@ -83,6 +83,7 @@ function HeaderNameMatches({ query, searchValue, onSelect }: {
 export function SiteHeader({ contextBar }: SiteHeaderProps) {
   const [searchValue, setSearchValue] = useState("");
   const [categoryStripItems, setCategoryStripItems] = useState<CategoryStripItem[]>([]);
+  const [canScrollCategories, setCanScrollCategories] = useState(false);
   const genreScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -142,41 +143,59 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
     };
   }, [shouldLoadCategoryStrip]);
 
+  useEffect(() => {
+    const strip = genreScrollRef.current;
+    if (!strip) return;
+    if (typeof ResizeObserver === "undefined") {
+      setCanScrollCategories(true);
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      setCanScrollCategories(strip.scrollWidth > strip.clientWidth);
+    });
+    observer.observe(strip);
+    if (strip.firstElementChild) observer.observe(strip.firstElementChild);
+    return () => observer.disconnect();
+  }, [shouldLoadCategoryStrip]);
+
   const scrollGenre = (dir: "left" | "right") => {
     const el = genreScrollRef.current;
     if (!el) return;
     const atStart = el.scrollLeft <= 4;
     const atEnd = el.scrollLeft >= el.scrollWidth - el.clientWidth - 4;
     if (dir === "left" && atStart) {
-      el.scrollTo({ left: el.scrollWidth, behavior: "smooth" });
+      el.scrollTo({ left: el.scrollWidth });
     } else if (dir === "right" && atEnd) {
-      el.scrollTo({ left: 0, behavior: "smooth" });
+      el.scrollTo({ left: 0 });
     } else {
-      el.scrollBy({ left: dir === "left" ? -240 : 240, behavior: "smooth" });
+      el.scrollBy({ left: dir === "left" ? -240 : 240 });
     }
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-neutral-950/85 backdrop-blur-md border-b border-white/5">
-      <div className="flex flex-col gap-2 px-3 py-3 md:h-16 md:flex-row md:items-center md:justify-between md:gap-4 md:px-8 md:py-0">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-neutral-950/95 backdrop-blur-xl">
+      <div className="mx-auto max-w-catalog flex flex-col gap-2 px-3 py-3 md:h-16 md:flex-row md:items-center md:justify-between md:gap-4 md:px-8 md:py-0 xl:px-14">
         <div className="flex w-full min-w-0 items-center gap-3 md:w-auto md:flex-1">
           <Link
             to="/"
             onClick={handleWordmarkClick}
             className="ludora-wordmark text-xl inline-flex flex-none items-center gap-2 rounded-sm transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-300 sm:text-2xl"
           >
-            <span>
-              <span className="ludora-wordmark-accent">L</span>udo{" "}
-              <span className="ludora-wordmark-accent">R</span>adar
-            </span>
             <img
               src="/ludoradar-icon.webp"
               alt=""
               aria-hidden="true"
               className="h-7 w-7 flex-none object-contain sm:h-8 sm:w-8"
             />
+            <span>
+              <span className="ludora-wordmark-accent">L</span>udo{" "}
+              <span className="ludora-wordmark-accent">R</span>adar
+            </span>
           </Link>
-          <p className="min-w-0 flex-1 text-xs leading-snug text-neutral-300 sm:text-sm md:text-xs md:leading-tight lg:max-w-sm lg:text-sm lg:leading-snug">
+          <p className="text-xs leading-snug text-balance text-neutral-400 md:hidden">
+            Encuentra juegos y compara precios en México.
+          </p>
+          <p className="hidden min-w-0 flex-1 text-xs leading-tight text-neutral-400 md:block lg:max-w-sm lg:border-l lg:border-white/15 lg:pl-4 lg:text-[0.8125rem] lg:leading-snug">
             Descubre juegos de mesa, compara precios y encuentra ofertas disponibles en tiendas de México.
           </p>
         </div>
@@ -185,21 +204,22 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
           <div className="relative min-w-0 flex-1 md:flex-none">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex w-full items-center gap-2 rounded-full border border-neutral-600 bg-neutral-800 px-3 py-2 transition-colors focus-within:border-neutral-400 sm:px-4 md:w-auto"
+              className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 transition-colors focus-within:border-fuchsia-400 focus-within:ring-2 focus-within:ring-fuchsia-500/20 sm:px-4 md:w-auto"
             >
               <Search className="w-4 h-4 flex-none text-neutral-400" />
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Buscar juegos"
                 placeholder="Buscar juegos..."
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-neutral-500 outline-none md:w-[clamp(8rem,calc(100vw-40rem),16rem)] md:flex-none lg:w-72"
+                className="min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-neutral-400 outline-none md:text-sm md:w-[clamp(8rem,calc(100vw-40rem),16rem)] md:flex-none lg:w-72"
               />
               {searchValue && (
                 <button
                   type="button"
-                  aria-label="Limpiar busqueda"
+                  aria-label="Limpiar búsqueda"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     clearSearch();
@@ -219,7 +239,7 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
           <Link
             to="/search"
             aria-label="Explorar catálogo"
-            className="flex-none inline-flex h-9 items-center justify-center gap-2 rounded-md bg-fuchsia-500 px-3 text-sm font-medium text-white transition-colors hover:bg-fuchsia-400 focus:outline-none focus:ring-2 focus:ring-fuchsia-300 sm:px-4 disabled:pointer-events-none disabled:opacity-60"
+            className="radar-action flex-none px-3 sm:px-4"
           >
             <Compass className="h-4 w-4" />
             <span>Explorar</span>
@@ -232,37 +252,41 @@ export function SiteHeader({ contextBar }: SiteHeaderProps) {
         <Link to="/categorias" className="hover:underline">Categorías</Link>
       </nav>
       {contextBar ?? (
-        <div className="flex items-center gap-0.5 border-b border-white/5 px-2 pb-2 md:gap-1 md:px-6 md:pb-3">
+        <nav aria-label="Categorías de juegos" className="mx-auto max-w-catalog flex items-center gap-1 px-2 pb-2 md:gap-3 md:px-8 xl:px-14">
           <button
             onClick={() => scrollGenre("left")}
             aria-label="Desplazar a la izquierda"
-            className="flex-none p-1 text-neutral-500 hover:text-white transition-colors"
+            disabled={!canScrollCategories}
+            className="category-arrow"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <div
             ref={genreScrollRef}
-            className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto md:gap-7"
+            className="min-w-0 flex-1 overflow-x-auto motion-safe:scroll-smooth"
             style={{ scrollbarWidth: "none" }}
           >
-            {categoryStripItems.map((item) => (
-              <Link
-                key={item.key}
-                to={item.to}
-                className="flex-none text-sm whitespace-nowrap text-neutral-400 hover:text-white transition-colors"
-              >
-                {t(item.label)}
-              </Link>
-            ))}
+            <div className="flex w-max items-center gap-4 md:gap-7">
+              {categoryStripItems.map((item) => (
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  className="rounded-md py-2 text-sm font-medium whitespace-nowrap text-neutral-300 transition-colors hover:text-fuchsia-300 focus-visible:-outline-offset-2"
+                >
+                  {t(item.label)}
+                </Link>
+              ))}
+            </div>
           </div>
           <button
             onClick={() => scrollGenre("right")}
             aria-label="Desplazar a la derecha"
-            className="flex-none p-1 text-neutral-500 hover:text-white transition-colors"
+            disabled={!canScrollCategories}
+            className="category-arrow"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
-        </div>
+        </nav>
       )}
     </header>
   );

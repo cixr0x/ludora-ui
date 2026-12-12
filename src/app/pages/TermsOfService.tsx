@@ -24,12 +24,7 @@ function BulletList({ items }: { items: string[] }) {
 
 export function TermsOfService() {
   return (
-    <div
-      className="min-h-screen text-white"
-      style={{
-        background: "radial-gradient(ellipse 130% 38% at 50% -5%, rgba(217, 70, 239, 0.08) 0%, transparent 58%), rgb(10, 10, 10)",
-      }}
-    >
+    <div className="min-h-screen bg-neutral-950 text-white">
       <SiteHeader
         contextBar={
           <div className="flex h-12 items-center gap-4 border-t border-white/5 px-4 sm:px-8">

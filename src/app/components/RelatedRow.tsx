@@ -38,11 +38,15 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
   }, [position, fallbackFocus]);
 
   const scroll = (dir: "left" | "right") => {
-    rowRef.current?.scrollBy({ left: dir === "left" ? -600 : 600, behavior: "smooth" });
+    const row = rowRef.current;
+    if (!row) return;
+    const distance = Math.min(row.clientWidth, 600);
+    row.scrollBy({
+      left: dir === "left" ? -distance : distance,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   };
-  const pickerArrowFocus = selection
-    ? " focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fuchsia-300"
-    : "";
+  const arrowClass = "shelf-arrow pointer-events-none absolute top-[42px] z-10 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 focus-visible:opacity-100";
 
   return (
     <div className="relative group/row">
@@ -50,9 +54,9 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
         type={selection ? "button" : undefined}
         onClick={() => scroll("left")}
         aria-label="Desplazar a la izquierda"
-        className={`absolute left-0 top-0 bottom-0 z-10 w-10 flex items-center justify-center bg-gradient-to-r from-neutral-950 to-transparent opacity-0 group-hover/row:opacity-100 transition-opacity${pickerArrowFocus}`}
+        className={`${arrowClass} left-1`}
       >
-        <ChevronLeft className="w-6 h-6 text-white drop-shadow-lg" />
+        <ChevronLeft className="size-5" />
       </button>
       <div
         ref={rowRef}
@@ -63,15 +67,14 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
         {games.map((game, index) => {
           const content = (
             <>
-              <div className="relative rounded-md overflow-hidden mb-1.5" style={{ width: 120, height: 120 }}>
+              <div className="cover-well mb-2 size-[120px] p-2">
                 <ImageWithFallback
                   src={game.image}
                   alt={selection ? "" : game.name}
                   className="w-full h-full object-contain"
                 />
-                <div className="absolute inset-0 bg-black/0 group-hover/card:bg-black/20 transition-colors duration-300" />
               </div>
-              <p className="text-neutral-400 text-xs text-center group-hover/card:text-white transition-colors truncate px-1 leading-snug">
+              <p className="truncate px-1 text-center text-xs leading-snug font-semibold text-neutral-200 transition-colors group-hover/card:text-fuchsia-300">
                 {game.name}
               </p>
             </>
@@ -99,7 +102,7 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
           }
 
           return (
-            <Link key={game.id} to={productPath(game.id, game.name)} className="flex-none group/card" style={{ width: 120 }}>
+            <Link key={game.id} to={productPath(game.id, game.name)} className="group/card flex-none rounded-2xl focus-visible:-outline-offset-2" style={{ width: 120 }}>
               {content}
             </Link>
           );
@@ -109,9 +112,9 @@ export function RelatedRow({ games, selection }: RelatedRowProps) {
         type={selection ? "button" : undefined}
         onClick={() => scroll("right")}
         aria-label="Desplazar a la derecha"
-        className={`absolute right-0 top-0 bottom-0 z-10 w-10 flex items-center justify-center bg-gradient-to-l from-neutral-950 to-transparent opacity-0 group-hover/row:opacity-100 transition-opacity${pickerArrowFocus}`}
+        className={`${arrowClass} right-1`}
       >
-        <ChevronRight className="w-6 h-6 text-white drop-shadow-lg" />
+        <ChevronRight className="size-5" />
       </button>
     </div>
   );

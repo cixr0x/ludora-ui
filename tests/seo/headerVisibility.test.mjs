@@ -6,6 +6,7 @@ import { chromium, expect } from "@playwright/test";
 import { startFixtureServer } from "./fixture-server.mjs";
 
 const sentence = "Descubre juegos de mesa, compara precios y encuentra ofertas disponibles en tiendas de México.";
+const mobileSentence = "Encuentra juegos y compara precios en México.";
 const comparisonCopy = /Compara precios de juegos de mesa en México|productos? en el catálogo|tiendas? monitoreadas?|Ver catálogo|Explorar categorías/;
 const title = "Comparador de precios de juegos de mesa en México | Ludo Radar";
 
@@ -22,7 +23,8 @@ test("the homepage keeps header metadata and crawl links before and after hydrat
       assert.equal(await page.getByRole("heading", { name: "Juegos destacados", exact: true }).count(), 0);
       assert.deepEqual(await nav.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), ["/juegos-de-mesa", "/categorias"]);
       assert.equal(await page.locator('main [hidden] a[href^="/game/"]').count(), 8);
-      assert.equal(await page.locator("header").getByText(sentence, { exact: true }).isVisible(), true);
+      const expectedSentence = page.viewportSize().width < 768 ? mobileSentence : sentence;
+      assert.equal(await page.locator("header").getByText(expectedSentence, { exact: true }).isVisible(), true);
       assert.equal(await page.title(), title);
       assert.equal(await page.locator('meta[property="og:title"]').getAttribute("content"), title);
       assert.equal(await page.locator('meta[name="twitter:title"]').getAttribute("content"), title);
@@ -37,7 +39,7 @@ test("the homepage keeps header metadata and crawl links before and after hydrat
     for (const [name, width, height] of [["desktop", 1280, 900], ["small-desktop", 1024, 900], ["wide-tablet", 900, 900], ["tablet", 768, 900], ["below-md", 767, 900], ["mobile", 390, 844], ["small-mobile", 320, 800]]) {
       await page.setViewportSize({ width, height });
       const logo = await page.locator("header .ludora-wordmark").boundingBox();
-      const description = await page.locator("header").getByText(sentence, { exact: true }).boundingBox();
+      const description = await page.locator("header").getByText(width < 768 ? mobileSentence : sentence, { exact: true }).boundingBox();
       const input = await page.getByPlaceholder("Buscar juegos...").boundingBox();
       assert.ok(logo && description && input);
       assert.ok(description.x >= logo.x + logo.width - 1, `${name}: sentence stays next to logo`);
@@ -78,6 +80,8 @@ test("the homepage keeps header metadata and crawl links before and after hydrat
     await hydrated.waitForURL("**/search");
     await hydrated.locator('header a[href="/"]').click();
     await hydrated.waitForURL("http://127.0.0.1:5175/");
+    // The URL changes before React Router replaces the previous page's search input.
+    await expect(hydrated.getByRole("navigation", { name: "Categorías de juegos" })).toBeVisible();
     await hydrated.getByPlaceholder("Buscar juegos...").fill("Dixit");
     await hydrated.getByPlaceholder("Buscar juegos...").press("Enter");
     await hydrated.waitForURL("**/search?q=Dixit");
@@ -181,7 +185,7 @@ test("header name suggestions scroll and open products without a partial result 
     await expect(suggestions).toHaveCount(0);
     await input.fill("dixit");
     await expect(dixit).toBeVisible();
-    await page.getByRole("button", { name: "Limpiar busqueda", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Limpiar búsqueda", exact: true }).press("Enter");
     await expect(input).toHaveValue("");
     await expect(suggestions).toHaveCount(0);
     await input.fill("dixit");

@@ -5,6 +5,7 @@ import { HomeEventBanner } from "../components/HomeEventBanner";
 import { LudoscopioCallout } from "../components/LudoscopioCallout";
 import { SiteHeader } from "../components/SiteHeader";
 import { loadFrontPage } from "../data/catalog";
+import { t } from "../data/translations";
 import { usePrerenderedHomepage } from "../PrerenderData";
 import {
   dismissHomeLudoscopioCallout,
@@ -42,16 +43,11 @@ export function Home() {
 
 
   return (
-    <div
-      className="min-h-screen text-white"
-      style={{
-        background: "radial-gradient(ellipse 130% 38% at 50% -5%, rgba(217, 70, 239, 0.08) 0%, transparent 58%), rgb(10, 10, 10)",
-      }}
-    >
+    <div className="min-h-screen bg-neutral-950 text-white">
       <SiteHeader />
 
       {/* Main content */}
-      <main className="pt-4 pb-10 md:pt-8 md:pb-16">
+      <main className="mx-auto max-w-catalog pt-4 pb-10 md:pt-8 md:pb-16">
         {featuredGames.length > 0 && (
           <div hidden>
             <h2 className="text-lg font-semibold">Juegos destacados</h2>
@@ -69,11 +65,7 @@ export function Home() {
         <HomeEventBanner />
         {isLudoscopioCalloutVisible && (
           <div className="px-3 mb-4 md:px-14 md:mb-7">
-            <LudoscopioCallout
-              className="xl:flex xl:items-center xl:justify-between xl:gap-5"
-              messageClassName="xl:whitespace-nowrap"
-              onDismiss={handleLudoscopioDismiss}
-            />
+            <LudoscopioCallout onDismiss={handleLudoscopioDismiss} />
           </div>
         )}
         {!frontPage ? (
@@ -90,7 +82,7 @@ export function Home() {
           </div>
         ) : rows.length > 0 ? (
           rows.map((row) => (
-            <GameRow key={row.title} title={row.title} games={row.games} />
+            <GameRow key={row.title} title={t(row.title)} games={row.games} />
           ))
         ) : (
           <div className="px-3 py-10 text-neutral-500 text-sm md:px-14 md:py-16">No pudimos cargar el catálogo.</div>

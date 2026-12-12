@@ -1,15 +1,42 @@
 @custom-variant dark (&:is(.dark *));
 
+/* Keep the existing utility scales consistent across the catalog and Radix portals. */
+@theme {
+  --container-catalog: 100rem;
+  --color-neutral-50: #fafaff;
+  --color-neutral-100: #f2f2fa;
+  --color-neutral-200: #e6e6f2;
+  --color-neutral-300: #c9ccdd;
+  --color-neutral-400: #a9aec4;
+  --color-neutral-500: #969db7;
+  --color-neutral-600: #79809b;
+  --color-neutral-700: #42465d;
+  --color-neutral-800: #2b2f43;
+  --color-neutral-900: #191c2c;
+  --color-neutral-950: #0e101b;
+
+  --color-fuchsia-100: #f1ebff;
+  --color-fuchsia-200: #ddd0ff;
+  --color-fuchsia-300: #c5afff;
+  --color-fuchsia-400: #af91ff;
+  --color-fuchsia-500: #9872ff;
+  --color-fuchsia-600: #7545df;
+  --color-fuchsia-700: #6336c2;
+  --color-fuchsia-800: #492e88;
+  --color-fuchsia-900: #392967;
+  --color-fuchsia-950: #251c47;
+}
+
 :root {
-  --font-size: 16px;
-  --background: #ffffff;
-  --foreground: oklch(0.145 0 0);
+  --font-size: 100%;
+  --background: var(--color-neutral-950);
+  --foreground: var(--color-neutral-100);
   --card: #ffffff;
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #030213;
-  --primary-foreground: oklch(1 0 0);
+  --primary: var(--color-fuchsia-300);
+  --primary-foreground: var(--color-neutral-950);
   --secondary: oklch(0.95 0.0058 264.53);
   --secondary-foreground: #030213;
   --muted: #ececf0;
@@ -24,7 +51,7 @@
   --switch-background: #cbced4;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
+  --ring: var(--color-fuchsia-300);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -126,6 +153,22 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, textarea, select):focus-visible {
+    outline: 2px solid var(--color-fuchsia-300);
+    outline-offset: 3px;
+  }
+
+  :where(h1, h2, h3) {
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
   }
 
   /**
@@ -139,14 +182,14 @@
 
   h1 {
     font-size: var(--text-2xl);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    font-weight: 750;
+    line-height: 1.2;
   }
 
   h2 {
     font-size: var(--text-xl);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    font-weight: 700;
+    line-height: 1.3;
   }
 
   h3 {
@@ -181,25 +224,82 @@
 
   .ludora-wordmark {
     color: #fff;
-    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-    font-size: 1.28rem;
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1;
-    letter-spacing: 0;
-    text-shadow: 0 0 18px rgba(217, 70, 239, 0.42);
+    letter-spacing: -0.045em;
     white-space: nowrap;
   }
 
   .ludora-wordmark-accent {
-    color: #e879f9;
+    color: var(--color-fuchsia-300);
   }
 }
 
 @layer components {
+  .radar-action {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-fuchsia-300 px-4 py-2 text-sm font-bold text-neutral-950 transition-colors hover:bg-fuchsia-200 focus-visible:outline-fuchsia-200 disabled:opacity-50;
+  }
+
+  .category-arrow {
+    @apply grid size-8 flex-none place-items-center rounded-full bg-neutral-900 text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white disabled:invisible;
+  }
+
+  .shelf-arrow {
+    @apply grid size-9 place-items-center rounded-full border border-neutral-800 bg-neutral-900 text-neutral-100 transition-colors enabled:hover:border-fuchsia-400 enabled:hover:text-fuchsia-300 disabled:opacity-40;
+  }
+
+  .radar-banner {
+    @apply relative isolate overflow-hidden;
+    background-color: #251e46;
+  }
+
+  .radar-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(90deg, #251e46 5%, rgb(37 30 70 / 90%) 38%, rgb(37 30 70 / 72%) 55%, transparent 79%),
+      url("/radar-adventure.webp");
+    background-size: cover;
+    background-position: center, 56% center;
+  }
+
+  @media (width >= 40rem) {
+    .radar-banner::before {
+      left: 30%;
+      background-image:
+        linear-gradient(90deg, #251e46 5%, transparent 55%),
+        url("/radar-adventure.webp");
+      background-position: center, 74% center;
+    }
+  }
+
+  .cover-well {
+    @apply relative flex items-center justify-center overflow-hidden rounded-2xl border border-neutral-800 transition-colors;
+    background: linear-gradient(145deg, #22263b, var(--color-neutral-900));
+  }
+
+  .cover-well img {
+    filter: drop-shadow(0 5px 6px rgb(0 0 0 / 30%));
+  }
+
+  :is(a, button):is(:hover, :focus-visible) .cover-well {
+    border-color: var(--color-fuchsia-400);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cover-well img {
+      transition: transform 200ms ease;
+    }
+
+    :is(a, button):is(:hover, :focus-visible) .cover-well img {
+      transform: scale(1.04);
+    }
+  }
+
   .game-cover-placeholder {
-    background:
-      linear-gradient(135deg, rgba(39, 39, 42, 0.9), rgba(24, 24, 27, 0.96)),
-      radial-gradient(circle at 50% 40%, rgba(212, 212, 216, 0.08), transparent 48%);
+    background: var(--color-neutral-800);
   }
 
   .game-row-content {

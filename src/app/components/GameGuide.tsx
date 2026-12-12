@@ -33,7 +33,6 @@ const optionalDefaults = { age: "any", reading: "any", budget: "any", interactio
 const defaults: GuideAnswers = { players: "2", minutes: "any", complexity: "any", style: "any", mood: "any", ...optionalDefaults };
 const fieldClass = "mt-2 block min-h-11 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-white";
 const textLink = "inline-flex min-h-10 items-center gap-2 text-sm text-fuchsia-300 hover:underline";
-const primary = "min-h-11 rounded-lg bg-fuchsia-500 px-4 py-2 font-medium text-white hover:bg-fuchsia-400";
 
 const groupSteps = ["players", "minutes", "complexity", "style", "mood"] as const;
 type CoreStep = (typeof groupSteps)[number];
@@ -152,7 +151,7 @@ function AnswersForm({ initial, initialStep }: { initial: GuideAnswers; initialS
           : select(step, choices[step], "guide-answer")}
       </>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="submit" className={primary}>{step === "mood" || step === "details" ? "Encontrar juegos" : "Siguiente"}</button>
+        <button type="submit" className="radar-action">{step === "mood" || step === "details" ? "Encontrar juegos" : "Siguiente"}</button>
         {step === "mood" && <button type="button" className={textLink} onClick={() => setStep("details")}>Añadir detalles opcionales</button>}
         {step === "details" && <button type="button" className={textLink} onClick={() => void showResults({ ...answers, ...optionalDefaults })}>Omitir detalles</button>}
         {step !== "players" && <button type="button" className={textLink} onClick={() => setStep(step === "details" ? "mood" : steps[index - 1])}>Atrás</button>}

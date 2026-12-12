@@ -78,10 +78,8 @@ test("game detail thanks and links to the TikTok tutorial creator", () => {
 test("game detail highlights the enabled buy-now button while keeping disabled state neutral", () => {
   const source = readFileSync(new URL("../pages/GameDetail.tsx", import.meta.url), "utf8");
 
-  assert.match(source, /bg-fuchsia-500/);
-  assert.match(source, /hover:bg-fuchsia-400/);
-  assert.match(source, /shadow-\[0_0_18px_rgba\(217,70,239,0\.25\)\]/);
-  assert.match(source, /bg-neutral-900 border border-neutral-800 text-neutral-600 text-sm py-2 rounded-lg cursor-not-allowed/);
+  assert.match(source, /className="radar-action w-full"/);
+  assert.match(source, /cursor-not-allowed[^"]*bg-neutral-900[^"]*text-neutral-500/);
 });
 
 test("game detail reports store offer clicks while preserving external links", () => {

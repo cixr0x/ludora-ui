@@ -26,7 +26,7 @@ test("semantic search uses Ludo Radar wording and magnifier icons on public surf
   const searchSource = source("../pages/Search.tsx");
 
   assert.doesNotMatch(calloutSource, /<Sparkles/);
-  assert.match(calloutSource, /Prueba nuestro Ludo Radar/);
+  assert.match(calloutSource, /¿Buscas ideas\?/);
   assert.match(calloutSource, /<Link[\s\S]*?to=\{RADAR_PATH\}[\s\S]*?<SearchIcon[\s\S]*?Ludo Radar\s*<\/Link>/);
   assert.doesNotMatch(calloutSource, /<Dialog|<form/);
   assert.match(searchSource, /<SearchIcon className="mt-0\.5 h-4 w-4 flex-none text-fuchsia-300" \/>/);
@@ -46,8 +46,10 @@ test("home rows keep responsive rendering and lazy-loading geometry synchronized
   assert.match(rowSource, /right: left \+ cardSize/);
   assert.match(rowSource, /style=\{\{ width: cardSize, height: cardSize \}\}/);
   assert.match(rowSource, /px-3 pb-1 md:px-14/);
-  assert.match(rowSource, /gap-2\.5 md:gap-4/);
-  assert.match(rowSource, /hidden w-14[\s\S]*md:flex/);
+  assert.match(rowSource, /style=\{\{ gap: cardGap \}\}/);
+  assert.match(rowSource, /canScrollLeft \|\| canScrollRight[\s\S]*hidden gap-2 md:flex/);
+  assert.match(rowSource, /disabled=\{!canScrollLeft\}/);
+  assert.match(rowSource, /disabled=\{!canScrollRight\}/);
 });
 
 test("shared home chrome is compact only below the desktop breakpoint", () => {
@@ -55,8 +57,8 @@ test("shared home chrome is compact only below the desktop breakpoint", () => {
   const footerSource = source("../components/SiteFooter.tsx");
 
   assert.match(headerSource, /flex-col[\s\S]*md:h-16 md:flex-row[\s\S]*md:gap-4 md:px-8/);
-  assert.match(headerSource, /gap-0\.5[\s\S]*px-2 pb-2[\s\S]*md:px-6 md:pb-3/);
-  assert.match(headerSource, /gap-4 overflow-x-auto md:gap-7/);
+  assert.match(headerSource, /gap-1 px-2 pb-2 md:gap-3 md:px-8/);
+  assert.match(headerSource, /overflow-x-auto[\s\S]*gap-4 md:gap-7/);
   assert.match(footerSource, /gap-4 px-4 py-6[\s\S]*md:gap-5 md:px-6 md:py-8/);
   assert.match(footerSource, /h-\[2\.6rem\] w-auto md:h-\[3\.25rem\]/);
 });

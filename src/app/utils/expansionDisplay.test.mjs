@@ -72,7 +72,8 @@ test("GameDetail stacks secondary content on mobile and keeps desktop side by si
 test("GameDetail image overlay expands for mobile and keeps desktop half-screen sizing", () => {
   const source = gameDetailSource();
 
-  assert.match(source, /h-\[70vh\] w-\[calc\(100vw-2rem\)\] md:h-\[50vh\] md:w-\[50vw\]/);
+  assert.ok(source.includes("max-h-[min(70dvh,calc(100dvh-7rem))] max-w-[calc(100vw-3rem)]"));
+  assert.ok(source.includes("md:max-h-[50dvh] md:max-w-[50vw]"));
 });
 
 test("GameDetail uses a lighter blur for the cover backdrop", () => {
@@ -82,30 +83,13 @@ test("GameDetail uses a lighter blur for the cover backdrop", () => {
   assert.doesNotMatch(source, /blur\(72px\)/);
 });
 
-test("GameDetail opens the product cover in a half-screen overlay", () => {
+test("GameDetail uses a labelled modal for the product cover above the sticky header", () => {
   const source = gameDetailSource();
 
-  assert.match(source, /isImageOverlayOpen/);
-  assert.match(source, /setIsImageOverlayOpen\(true\)/);
-  assert.match(source, /role="dialog"/);
-  assert.match(source, /aria-modal="true"/);
-  assert.match(source, /bg-black\/75/);
-  assert.match(source, /md:h-\[50vh\] md:w-\[50vw\]/);
-  assert.match(source, /Escape/);
-});
-
-test("GameDetail closes the image overlay from every visible backdrop area", () => {
-  const source = gameDetailSource();
-  const overlaySizerMatch = source.match(
-    /<div\s+className="flex h-\[70vh\][^"]*"([^>]*)>/,
-  );
-
-  assert.ok(overlaySizerMatch);
-  assert.doesNotMatch(overlaySizerMatch[1], /onClick/);
-  assert.match(
-    source,
-    /className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"\s+onClick=\{\(event\) => event\.stopPropagation\(\)\}/,
-  );
+  assert.ok(source.includes("<Dialog.Trigger asChild>"));
+  assert.ok(source.includes('<Dialog.Overlay className="fixed inset-0 z-60'));
+  assert.ok(source.includes("<Dialog.Title className=\"sr-only\">Imagen ampliada de {detail.name}"));
+  assert.ok(source.includes('aria-label="Cerrar imagen ampliada"'));
 });
 
 test("GameDetail cover button keeps the regular image transparent with a pointer cursor", () => {

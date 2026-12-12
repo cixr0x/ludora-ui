@@ -35,7 +35,7 @@ test("customer-facing surfaces consistently use the Ludo Radar product name", ()
   );
   assert.match(customerFacingSources[1][1], /className="ludora-wordmark-accent">L<\/span>udo\{" "\}/);
   assert.match(customerFacingSources[1][1], /className="ludora-wordmark-accent">R<\/span>adar/);
-  assert.match(source("../../styles/theme.css"), /\.ludora-wordmark-accent\s*\{\s*color:\s*#e879f9;/);
+  assert.match(source("../../styles/theme.css"), /\.ludora-wordmark-accent\s*\{\s*color:\s*var\(--color-fuchsia-300\);/);
   assert.match(customerFacingSources[2][1], /necesitas de Ludo Radar/);
   assert.match(customerFacingSources[3][1], /Ludo Radar no solicita datos personales/);
   assert.match(customerFacingSources[4][1], /Qué es Ludo Radar/);

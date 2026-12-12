@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams, type NavigateOptions } from "react-router";
-import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight } from "lucide-react";
+import { Search as SearchIcon, X, Dices, ChevronDown, ChevronRight, SlidersHorizontal } from "lucide-react";
 import type { LudoscopioFilters } from "../api/catalog";
 import {
   loadCatalogFilterOptions,
@@ -209,7 +209,7 @@ function Toggle({
       aria-pressed={active}
       aria-label={showRemoveIcon ? `${label}, desactivar filtro` : label}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors ${
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
         active
           ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40"
           : "bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-white hover:border-neutral-700"
@@ -311,6 +311,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const activeMechanics = useMemo(() => parsePositiveIntegerSetParam(searchParams.get("mechanic_ids")), [searchParams]);
   const [categoriesCollapsed, setCategoriesCollapsed] = useState(true);
   const [mechanicsCollapsed, setMechanicsCollapsed] = useState(true);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const players = ludoscopioFilters ? ludoscopioFilters.players : controls.players;
   const playerOptions = players !== null && players > 6 ? [...PLAYER_OPTIONS, players] : PLAYER_OPTIONS;
   const playtimes = useMemo(() => new Set<PlaytimeKey>(ludoscopioFilters?.playtimes ?? controls.playtimes as PlaytimeKey[]),
@@ -470,9 +471,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     ? ludoscopioFilters.complexityMin !== null || ludoscopioFilters.complexityMax !== null
     : complexity[0] !== 1 || complexity[1] !== 5;
 
-  const activeFilterCount =
-    (query.trim() ? 1 : 0) +
-    (ludoscopioPrompt || pendingPrompt || failedPrompt ? 1 : 0) +
+  const panelFilterCount =
     (ludoscopioFilters?.durationMin != null ? 1 : 0) +
     (ludoscopioFilters?.durationMax != null ? 1 : 0) +
     activeCategories.size +
@@ -480,6 +479,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     (players !== null ? 1 : 0) +
     playtimes.size +
     (hasComplexityFilter ? 1 : 0);
+  const activeFilterCount = panelFilterCount +
+    (query.trim() ? 1 : 0) +
+    (ludoscopioPrompt || pendingPrompt || failedPrompt ? 1 : 0);
   const isLudoscopioLoading = Boolean(pendingPrompt || (needsRefinement && !showRefinementError));
   const isResultsLoading = isLudoscopio ? isLudoscopioLoading : isLoading;
   const resultCountText = `${results.length}${!isLudoscopio && hasMore ? "+" : ""} resultado${results.length !== 1 ? "s" : ""}`;
@@ -596,22 +598,17 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   }, [hasMore, isLudoscopio, isResultsLoading, loadMore]);
 
   return (
-    <div
-      className="min-h-screen text-white"
-      style={{
-        background: "radial-gradient(ellipse 130% 38% at 50% -5%, rgba(217, 70, 239, 0.08) 0%, transparent 58%), rgb(10, 10, 10)",
-      }}
-    >
+    <div className="min-h-screen bg-neutral-950 text-white">
       <SiteHeader
         contextBar={
           <SearchContextBar radarActive={showExploreTabs ? isLudoscopio : undefined}>
-            <span className="text-neutral-600 text-sm">
+            <span className="text-neutral-400 text-sm">
               {isResultsLoading ? "· Cargando" : `· ${resultCountText}`}
             </span>
             {activeFilterCount > 0 && (
               <button
                 onClick={clearAll}
-                className={`${showExploreTabs ? "" : "ml-auto "}text-xs text-neutral-500 hover:text-fuchsia-300 transition-colors flex items-center gap-1`}
+                className="flex min-h-8 items-center gap-1 text-xs text-neutral-400 transition-colors hover:text-fuchsia-300"
               >
                 <X className="w-3 h-3" />
                 Borrar filtros ({activeFilterCount})
@@ -621,16 +618,17 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
         }
       />
 
-      <main className="w-full px-4 py-8 sm:px-6 lg:px-8 grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <main className="grid w-full gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-8 xl:px-14">
         {/* Filters sidebar */}
-        <aside className="space-y-6">
+        <aside className="h-fit min-w-0 space-y-2 lg:space-y-5 lg:rounded-2xl lg:border lg:border-neutral-800 lg:bg-neutral-900/40 lg:p-4">
           {/* Search box */}
           <div>
-            <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Buscar</label>
-            <div className="flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 focus-within:border-fuchsia-500/50 transition-colors">
+            <label htmlFor="catalog-search" className="mb-2 block text-sm font-semibold text-neutral-200 max-lg:sr-only">Buscar</label>
+            <div className="flex min-h-11 items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 transition-colors focus-within:border-fuchsia-400 focus-within:ring-2 focus-within:ring-fuchsia-500/20">
               <SearchIcon className="w-4 h-4 text-neutral-500 flex-none" />
               <input
                 type="text"
+                id="catalog-search"
                 ref={queryInputRef}
                 value={query}
                 maxLength={isLudoscopio ? 500 : undefined}
@@ -641,182 +639,205 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   if (categoryPage) handleTextQueryChange(event.currentTarget.value);
                 }}
                 placeholder="Nombre, temática, mecánica…"
-                className="bg-transparent text-sm text-white placeholder:text-neutral-600 outline-none w-full"
+                className="w-full min-w-0 bg-transparent text-base text-white placeholder:text-neutral-400 outline-none sm:text-sm"
               />
               {query && (
-                <button onClick={() => handleTextQueryChange("")} className="text-neutral-500 hover:text-white transition-colors">
+                <button aria-label="Limpiar filtro de búsqueda" onClick={() => handleTextQueryChange("")} className="text-neutral-400 hover:text-white transition-colors">
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
-            <LudoscopioCallout className="mt-3" />
           </div>
 
-          {/* Player count */}
-          <div>
-            <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Jugadores</label>
-            <div className="flex gap-1.5 flex-wrap">
-              {playerOptions.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={players === n}
-                  onClick={() => changePlayers(n)}
-                  className={`w-9 h-9 rounded-full text-sm border transition-colors ${
-                    players === n
-                      ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40"
-                      : "bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-white hover:border-neutral-700"
-                  }`}
-                >
-                  {n === 6 && !isLudoscopio ? "6+" : n}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Playtime */}
-          <div>
-            <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Duración</label>
-            <div className="flex flex-col gap-1.5">
-              {PLAYTIME_OPTIONS.map((opt) => (
-                <Toggle
-                  key={opt.key}
-                  label={opt.label}
-                  active={playtimes.has(opt.key)}
-                  onClick={() => changePlaytime(opt.key)}
-                />
-              ))}
-              {ludoscopioFilters?.durationMin != null && (
-                <Toggle label={`Mínimo ${ludoscopioFilters.durationMin} min`} active removable onClick={() => updateControl({ duration_min: null })} />
+          <div className="flex items-center justify-between gap-2 lg:block">
+            <LudoscopioCallout />
+            <button
+              type="button"
+              aria-label="Filtros"
+              aria-describedby={panelFilterCount > 0 ? "filter-count" : undefined}
+              aria-controls="catalog-filters"
+              aria-expanded={mobileFiltersOpen}
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 px-3 text-sm font-semibold text-neutral-100 aria-expanded:border-fuchsia-400 aria-expanded:text-fuchsia-200 lg:hidden"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              Filtros
+              {panelFilterCount > 0 && (
+                <span id="filter-count" className="rounded-full bg-fuchsia-300 px-1.5 text-xs font-bold text-neutral-950">
+                  {panelFilterCount}<span className="sr-only">{panelFilterCount === 1 ? " filtro activo" : " filtros activos"}</span>
+                </span>
               )}
-              {ludoscopioFilters?.durationMax != null && (
-                <Toggle label={`Máximo ${ludoscopioFilters.durationMax} min`} active removable onClick={() => updateControl({ duration_max: null })} />
-              )}
-            </div>
+              <ChevronDown aria-hidden="true" className={`size-4 ${mobileFiltersOpen ? "rotate-180" : ""}`} />
+            </button>
           </div>
 
-          {/* Complexity */}
-          <div>
-            <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">
-              Complejidad
-              <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">
-                {complexity[0]} – {complexity[1]}
-              </span>
-            </label>
-            <div className="flex gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => {
-                const inRange = n >= complexity[0] && n <= complexity[1];
-                return (
+          <div id="catalog-filters" className={`space-y-5 ${mobileFiltersOpen ? "block" : "hidden lg:block"}`}>
+            {/* Player count */}
+            <div>
+              <p className="mb-2 text-sm font-semibold text-neutral-200">Jugadores</p>
+              <div className="flex gap-1.5 flex-wrap">
+                {playerOptions.map((n) => (
                   <button
                     key={n}
                     type="button"
-                    aria-pressed={inRange}
-                    onClick={() => changeComplexity(n)}
-                    className={`flex-1 py-1.5 rounded-md text-sm border transition-colors ${
-                      inRange
+                    aria-pressed={players === n}
+                    onClick={() => changePlayers(n)}
+                    className={`size-10 rounded-xl border text-sm transition-colors ${
+                      players === n
                         ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40"
-                        : "bg-neutral-900 text-neutral-500 border-neutral-800 hover:text-white"
+                        : "bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-white hover:border-neutral-700"
                     }`}
                   >
-                    {n}
+                    {n === 6 && !isLudoscopio ? "6+" : n}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
-            <p className="text-xs text-neutral-600 mt-1.5">Toca un valor para fijar, o dos para definir un rango.</p>
-            {ludoscopioFilters && hasComplexityFilter && (
+
+            {/* Playtime */}
+            <div>
+              <p className="mb-2 text-sm font-semibold text-neutral-200">Duración</p>
+              <div className="flex flex-wrap gap-1.5">
+                {PLAYTIME_OPTIONS.map((opt) => (
+                  <Toggle
+                    key={opt.key}
+                    label={opt.label}
+                    active={playtimes.has(opt.key)}
+                    onClick={() => changePlaytime(opt.key)}
+                  />
+                ))}
+                {ludoscopioFilters?.durationMin != null && (
+                  <Toggle label={`Mínimo ${ludoscopioFilters.durationMin} min`} active removable onClick={() => updateControl({ duration_min: null })} />
+                )}
+                {ludoscopioFilters?.durationMax != null && (
+                  <Toggle label={`Máximo ${ludoscopioFilters.durationMax} min`} active removable onClick={() => updateControl({ duration_max: null })} />
+                )}
+              </div>
+            </div>
+
+            {/* Complexity */}
+            <div>
+              <p className="mb-2 text-sm font-semibold text-neutral-200">
+                Complejidad
+                <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">
+                  {complexity[0]} – {complexity[1]}
+                </span>
+              </p>
+              <div className="flex gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => {
+                  const inRange = n >= complexity[0] && n <= complexity[1];
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={inRange}
+                      onClick={() => changeComplexity(n)}
+                      className={`flex-1 py-1.5 rounded-md text-sm border transition-colors ${
+                        inRange
+                          ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40"
+                          : "bg-neutral-900 text-neutral-500 border-neutral-800 hover:text-white"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-neutral-400 mt-1.5">Toca un valor para fijar, o dos para definir un rango.</p>
+              {ludoscopioFilters && hasComplexityFilter && (
+                <button
+                  type="button"
+                  onClick={() => updateControl({ complexity_min: null, complexity_max: null })}
+                  className="mt-1 text-xs text-fuchsia-300 hover:text-fuchsia-200"
+                >
+                  Quitar filtro de complejidad
+                </button>
+              )}
+            </div>
+
+            {/* Categories */}
+            <div>
               <button
                 type="button"
-                onClick={() => updateControl({ complexity_min: null, complexity_max: null })}
-                className="mt-1 text-xs text-fuchsia-300 hover:text-fuchsia-200"
+                aria-expanded={!categoriesCollapsed}
+                aria-label={categoriesCollapsed ? "Expandir categorías" : "Colapsar categorías"}
+                aria-controls="category-filter-options"
+                onClick={() => setCategoriesCollapsed((collapsed) => !collapsed)}
+                className="mb-2 flex w-full items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-left text-xs uppercase tracking-wider text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500/50"
               >
-                Quitar filtro de complejidad
+                <span className="min-w-0">
+                  Categorías
+                  {activeCategories.size > 0 && (
+                    <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">{activeCategories.size} activas</span>
+                  )}
+                </span>
+                <span className="ml-3 inline-flex flex-none items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-neutral-300">
+                  {categoriesCollapsed ? "Expandir" : "Colapsar"}
+                  {categoriesCollapsed ? (
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                  )}
+                </span>
               </button>
-            )}
-          </div>
+              {!categoriesCollapsed && (
+                <div id="category-filter-options" className="flex flex-wrap gap-1.5">
+                  {allCategories.map((category) => (
+                    <Toggle
+                      key={category.id}
+                      label={t(category.name)}
+                      active={activeCategories.has(category.id)}
+                      onClick={() =>
+                        toggleTaxonomy(activeCategories, category.id, "category_ids")
+                      }
+                      removable
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
 
-          {/* Categories */}
-          <div>
-            <button
-              type="button"
-              aria-expanded={!categoriesCollapsed}
-              aria-label={categoriesCollapsed ? "Expandir categorías" : "Colapsar categorías"}
-              aria-controls="category-filter-options"
-              onClick={() => setCategoriesCollapsed((collapsed) => !collapsed)}
-              className="mb-2 flex w-full items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-left text-xs uppercase tracking-wider text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500/50"
-            >
-              <span className="min-w-0">
-                Categorías
-                {activeCategories.size > 0 && (
-                  <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">{activeCategories.size} activas</span>
-                )}
-              </span>
-              <span className="ml-3 inline-flex flex-none items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-neutral-300">
-                {categoriesCollapsed ? "Expandir" : "Colapsar"}
-                {categoriesCollapsed ? (
-                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-                )}
-              </span>
-            </button>
-            {!categoriesCollapsed && (
-              <div id="category-filter-options" className="flex flex-wrap gap-1.5">
-                {allCategories.map((category) => (
-                  <Toggle
-                    key={category.id}
-                    label={t(category.name)}
-                    active={activeCategories.has(category.id)}
-                    onClick={() =>
-                      toggleTaxonomy(activeCategories, category.id, "category_ids")
-                    }
-                    removable
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Mechanics */}
-          <div>
-            <button
-              type="button"
-              aria-expanded={!mechanicsCollapsed}
-              aria-label={mechanicsCollapsed ? "Expandir mecánicas" : "Colapsar mecánicas"}
-              aria-controls="mechanic-filter-options"
-              onClick={() => setMechanicsCollapsed((collapsed) => !collapsed)}
-              className="mb-2 flex w-full items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-left text-xs uppercase tracking-wider text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500/50"
-            >
-              <span className="min-w-0">
-                Mecánicas
-                {activeMechanics.size > 0 && (
-                  <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">{activeMechanics.size} activas</span>
-                )}
-              </span>
-              <span className="ml-3 inline-flex flex-none items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-neutral-300">
-                {mechanicsCollapsed ? "Expandir" : "Colapsar"}
-                {mechanicsCollapsed ? (
-                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-                )}
-              </span>
-            </button>
-            {!mechanicsCollapsed && (
-              <div id="mechanic-filter-options" className="flex flex-wrap gap-1.5">
-                {allMechanics.map((mechanic) => (
-                  <Toggle
-                    key={mechanic.id}
-                    label={t(mechanic.name)}
-                    active={activeMechanics.has(mechanic.id)}
-                    onClick={() =>
-                      toggleTaxonomy(activeMechanics, mechanic.id, "mechanic_ids")
-                    }
-                    removable
-                  />
-                ))}
-              </div>
-            )}
+            {/* Mechanics */}
+            <div>
+              <button
+                type="button"
+                aria-expanded={!mechanicsCollapsed}
+                aria-label={mechanicsCollapsed ? "Expandir mecánicas" : "Colapsar mecánicas"}
+                aria-controls="mechanic-filter-options"
+                onClick={() => setMechanicsCollapsed((collapsed) => !collapsed)}
+                className="mb-2 flex w-full items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-left text-xs uppercase tracking-wider text-neutral-400 transition-colors hover:border-neutral-700 hover:bg-neutral-900 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-500/50"
+              >
+                <span className="min-w-0">
+                  Mecánicas
+                  {activeMechanics.size > 0 && (
+                    <span className="ml-2 text-fuchsia-400 normal-case tracking-normal">{activeMechanics.size} activas</span>
+                  )}
+                </span>
+                <span className="ml-3 inline-flex flex-none items-center gap-1.5 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] font-medium normal-case tracking-normal text-neutral-300">
+                  {mechanicsCollapsed ? "Expandir" : "Colapsar"}
+                  {mechanicsCollapsed ? (
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
+              {!mechanicsCollapsed && (
+                <div id="mechanic-filter-options" className="flex flex-wrap gap-1.5">
+                  {allMechanics.map((mechanic) => (
+                    <Toggle
+                      key={mechanic.id}
+                      label={t(mechanic.name)}
+                      active={activeMechanics.has(mechanic.id)}
+                      onClick={() =>
+                        toggleTaxonomy(activeMechanics, mechanic.id, "mechanic_ids")
+                      }
+                      removable
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </aside>
 

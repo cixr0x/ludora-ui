@@ -27,7 +27,7 @@ test("visible homepage category navigation enters the canonical landing before f
           await link.click(); await page.waitForLoadState("networkidle");
           assert.equal(new URL(page.url()).pathname, category);
           assert.equal(new URL(page.url()).search, "");
-          assert.equal(await page.locator("h1").textContent(), "Juegos de mesa de Estrategia");
+          await expect(page.locator("h1")).toHaveText("Juegos de mesa de Estrategia");
           assert.equal(await page.locator("h1").isVisible(), false);
           assert.equal(await page.getByPlaceholder("Nombre, temática, mecánica…").count(), 1);
           assert.equal(await page.getByRole("button", { name: "Estrategia, desactivar filtro", exact: true }).count(), 1);
@@ -37,6 +37,13 @@ test("visible homepage category navigation enters the canonical landing before f
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           await mkdir("output/playwright/header-category-entry", { recursive: true });
           await page.screenshot({ path: `output/playwright/header-category-entry/${name}.png` });
+          if (name === "mobile") {
+            const filters = page.getByRole("button", { name: "Filtros", exact: true });
+            await expect(filters).toHaveAttribute("aria-expanded", "false");
+            await expect(page.locator('[aria-label="Resultados de juegos"] > a').first()).toBeInViewport();
+            await filters.click();
+            await expect(filters).toHaveAttribute("aria-expanded", "true");
+          }
           await page.locator("aside").getByRole("button", { name: "3", exact: true }).first().click();
           await page.waitForURL(url => url.pathname === "/search");
           assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { category_ids: "7", players: "3" });

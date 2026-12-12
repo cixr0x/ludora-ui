@@ -12,7 +12,6 @@ import { RelatedRow, type RelatedRowPosition } from "./RelatedRow";
 import { DISCOVERY_RESULT_LIST_CLASS, SearchResultCard } from "./SearchResultCard";
 
 const textLink = "inline-flex min-h-10 items-center gap-2 text-sm text-fuchsia-300 hover:underline";
-const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fuchsia-500 px-4 py-2 font-medium text-white hover:bg-fuchsia-400 disabled:opacity-50";
 type Result = CatalogSearchResult & { sources: DiscoverySource[] };
 
 function Cover({ game }: { game: Game }) {
@@ -145,7 +144,7 @@ function DiscoveryContent({ mode, ids, results, popularGames, popularPosition }:
       {canChoose && <GamePicker chosen={seeds} onChoose={choose} inputRef={pickerInput}
         input={nameInput} query={nameQuery} onInputChange={setNameInput} />}
       {seeds.length > 0 && <SeedChips seeds={seeds} onRemove={id => select(seeds.filter(seed => seed.id !== id))} />}
-      {mix && <button ref={canChoose ? undefined : restorePopularFocus} type="button" disabled={seeds.length < 2} className={primary}
+      {mix && <button ref={canChoose ? undefined : restorePopularFocus} type="button" disabled={seeds.length < 2} className="radar-action"
         onClick={() => navigate(discoveryPath(mode, ids, true), { state: { radarSeeds: seeds } })}>
         <Shuffle className="size-4" aria-hidden="true" /> Encontrar la mezcla
       </button>}

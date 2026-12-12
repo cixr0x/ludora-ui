@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useLocation, useParams, useNavigate, useOutletContext } from "react-router";
 import { ArrowLeft, Users, Clock, Youtube, ShoppingCart, ExternalLink, CircleAlert, X } from "lucide-react";
 import { ExpansionBadge } from "../components/ExpansionBadge";
@@ -192,7 +193,7 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
         />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-white text-sm truncate">{store.name}</p>
+        <p className="truncate text-sm font-semibold text-white">{store.name}</p>
         <p className="text-neutral-500 text-xs truncate">{store.gameTitle}</p>
         {languageBadge && (
           <span className="mt-1 inline-flex rounded border border-neutral-700 bg-neutral-800 px-1.5 py-0.5 text-[10px] font-medium leading-none text-neutral-300">
@@ -215,7 +216,7 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
           </span>
         )}
         <div className="flex items-center gap-2">
-          {availabilityStatus !== "unavailable" && <p className="text-fuchsia-400 text-sm">{price}</p>}
+          {availabilityStatus !== "unavailable" && <p className="text-sm font-bold text-fuchsia-300 tabular-nums">{price}</p>}
           {isStale && (
             <>
               <span className="inline-flex cursor-help text-amber-300" title={STALE_OFFER_WARNING} aria-hidden="true">
@@ -229,7 +230,7 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
       </div>
     </>
   );
-  const cardClassName = "flex items-center gap-4 px-4 py-3 rounded-lg bg-neutral-900 border border-neutral-800 transition-colors group";
+  const cardClassName = "group flex items-center gap-2 rounded-2xl border border-neutral-800 bg-neutral-900 p-3 transition-colors sm:gap-4 sm:px-4";
 
   if (!store.url) {
     return <div className={`${cardClassName} opacity-80`}>{content}</div>;
@@ -287,7 +288,6 @@ export function GameDetail() {
   const [isLoading, setIsLoading] = useState(
     () => Number.isInteger(itemId) && itemId > 0 && !prerenderedDetail,
   );
-  const [isImageOverlayOpen, setIsImageOverlayOpen] = useState(false);
   const storesSectionRef = useRef<HTMLDivElement>(null);
   const lastViewedItemId = useRef<number>();
   const feedbackName = publishedCanonical && !missingPublishedRoute && detail?.id === itemId
@@ -319,7 +319,6 @@ export function GameDetail() {
       setExpansionGames([]);
       setRelatedGames([]);
       setIsLoading(false);
-      setIsImageOverlayOpen(false);
       return;
     }
 
@@ -328,7 +327,6 @@ export function GameDetail() {
       setDetail(undefined);
       setIsLoading(true);
     } else setDetail(prerenderedDetail);
-    setIsImageOverlayOpen(false);
 
     loadGameDetail(itemId).then((nextDetail) => {
       if (!isActive) return;
@@ -400,25 +398,6 @@ export function GameDetail() {
     };
   }, [itemId, prerenderedDetail]);
 
-  useEffect(() => {
-    if (!isImageOverlayOpen) return undefined;
-
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsImageOverlayOpen(false);
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isImageOverlayOpen]);
-
   if (!missingPublishedRoute && (!publishedCanonical || (isLoading && !detail) || (detail && detail.id !== itemId))) {
     return (
       <div className="min-h-screen bg-neutral-950 text-white">
@@ -489,48 +468,15 @@ export function GameDetail() {
   const publishedAt = prerenderedDetail?.comparisonPublishedAt;
   const publicationDate = publishedAt && Number.isFinite(Date.parse(publishedAt)) ? new Date(publishedAt) : undefined;
   const scrollToStores = () => {
-    storesSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    storesSectionRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      block: "start",
+    });
   };
 
   return (
-    <div
-      className="min-h-screen bg-neutral-950 text-white"
-      style={{
-        background: "radial-gradient(ellipse 120% 35% at 50% 0%, rgba(217, 70, 239, 0.06) 0%, transparent 55%), rgb(10, 10, 10)",
-      }}
-    >
+    <div className="min-h-screen bg-neutral-950 text-white">
       <ProductMetadata detail={detail} canonicalPath={publishedCanonical} />
-      {isImageOverlayOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Imagen ampliada de ${detail.name}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-6 py-8"
-          onClick={() => setIsImageOverlayOpen(false)}
-        >
-          <button
-            type="button"
-            aria-label="Cerrar imagen ampliada"
-            className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-neutral-950/80 text-neutral-300 transition-colors hover:bg-neutral-900 hover:text-white focus:outline-none focus:ring-2 focus:ring-fuchsia-400"
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsImageOverlayOpen(false);
-            }}
-          >
-            <X className="h-5 w-5" />
-          </button>
-          <div
-            className="flex h-[70vh] w-[calc(100vw-2rem)] md:h-[50vh] md:w-[50vw] max-h-[calc(100vh-4rem)] max-w-[calc(100vw-3rem)] items-center justify-center"
-          >
-            <ImageWithFallback
-              src={detail.image}
-              alt={detail.name}
-              className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
-              onClick={(event) => event.stopPropagation()}
-            />
-          </div>
-        </div>
-      )}
 
       <SiteHeader
         contextBar={
@@ -556,7 +502,7 @@ export function GameDetail() {
             alt=""
             aria-hidden
             className="w-full h-full object-cover"
-            style={{ filter: "blur(24px)", transform: "scale(1.4)", opacity: 0.5 }}
+            style={{ filter: "blur(24px)", transform: "scale(1.4)", opacity: 0.35 }}
           />
           <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/30 via-neutral-950/60 to-neutral-950" />
           <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/50 via-transparent to-neutral-950/50" />
@@ -566,27 +512,50 @@ export function GameDetail() {
           <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-stretch md:items-start">
           {/* Cover image + Buy now */}
           <div className="flex-none flex flex-col items-stretch gap-3 self-center md:self-start" style={{ width: 176 }}>
-            <button
-              type="button"
-              aria-label={`Ver imagen ampliada de ${detail.name}`}
-              onClick={() => setIsImageOverlayOpen(true)}
-              className="group flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-md transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-neutral-950"
-              style={{ height: 176 }}
-            >
-              <div className="relative inline-flex max-h-full max-w-full">
-                <ImageWithFallback
-                  src={detail.image}
-                  alt={detail.name}
-                  className="block max-h-full max-w-full object-contain"
-                />
-                {detail.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
-              </div>
-            </button>
+            <Dialog.Root key={detail.id}>
+              <Dialog.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Ver imagen ampliada de ${detail.name}`}
+                  className="group flex w-full cursor-pointer items-center justify-center overflow-hidden rounded-md transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-fuchsia-400 focus:ring-offset-2 focus:ring-offset-neutral-950"
+                  style={{ height: 176 }}
+                >
+                  <div className="relative inline-flex max-h-full max-w-full">
+                    <ImageWithFallback
+                      src={detail.image}
+                      alt={detail.name}
+                      className="block max-h-full max-w-full rounded-lg object-contain"
+                    />
+                    {detail.isExpansion && <ExpansionBadge className={EXPANSION_BADGE_CORNER_CLASS} />}
+                  </div>
+                </button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-60 bg-black/80 backdrop-blur-sm" />
+                <Dialog.Content
+                  aria-describedby={undefined}
+                  className="fixed top-1/2 left-1/2 z-60 w-max -translate-x-1/2 -translate-y-1/2"
+                >
+                  <Dialog.Title className="sr-only">Imagen ampliada de {detail.name}</Dialog.Title>
+                  <Dialog.Close
+                    aria-label="Cerrar imagen ampliada"
+                    className="absolute -top-12 right-0 z-10 grid size-11 place-items-center rounded-full bg-neutral-900 text-white hover:bg-neutral-800"
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </Dialog.Close>
+                  <ImageWithFallback
+                    src={detail.image}
+                    alt={detail.name}
+                    className="max-h-[min(70dvh,calc(100dvh-7rem))] max-w-[calc(100vw-3rem)] rounded-lg object-contain shadow-2xl md:max-h-[50dvh] md:max-w-[50vw]"
+                  />
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
             {hasLinkedStoreOffers ? (
               <button
                 type="button"
                 onClick={scrollToStores}
-                className="w-full flex items-center justify-center gap-2 bg-fuchsia-500 hover:bg-fuchsia-400 border border-fuchsia-400/70 hover:border-fuchsia-300 text-white text-sm py-2 rounded-lg shadow-[0_0_18px_rgba(217,70,239,0.25)] transition-colors"
+                className="radar-action w-full"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
                 Comprar ahora
@@ -595,7 +564,7 @@ export function GameDetail() {
               <button
                 type="button"
                 disabled
-                className="w-full flex items-center justify-center gap-2 bg-neutral-900 border border-neutral-800 text-neutral-600 text-sm py-2 rounded-lg cursor-not-allowed"
+                className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900 text-sm text-neutral-500"
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
                 Comprar ahora
@@ -609,7 +578,7 @@ export function GameDetail() {
             {/* Title + rating */}
             <div>
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-2 md:gap-4 mb-1">
-                <h1 className="text-white leading-tight">{detail.name}</h1>
+                <h1 className="text-2xl leading-tight font-bold text-white sm:text-3xl">{detail.name}</h1>
                 <span className="mt-1 inline-flex flex-none items-center gap-2" style={{ fontSize: "1.35rem" }}>
                   {detail.bggId && (
                     <a
@@ -630,7 +599,7 @@ export function GameDetail() {
                   {detail.rating > 0 ? (
                     <>
                       <span className="text-fuchsia-400 font-bold">{detail.rating.toFixed(1)}</span>
-                      <span className="text-neutral-600 text-base"> / 10</span>
+                      <span className="text-neutral-400 text-base"> / 10</span>
                     </>
                   ) : (
                     <span className="text-neutral-500 text-sm">Sin calificar</span>
@@ -684,7 +653,7 @@ export function GameDetail() {
             </div>
 
             {/* Stats row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 rounded-2xl border border-white/10 bg-neutral-950/50 p-4">
               <div>
                 <p className="text-neutral-500 text-xs uppercase tracking-wider mb-1">Jugadores</p>
                 <p className="text-white text-sm flex items-center gap-1.5">
@@ -759,7 +728,7 @@ export function GameDetail() {
         )}
 
         {/* ── Stores ───────────────────────────────────────────────────── */}
-        <div ref={storesSectionRef} id="store-offers" style={{ scrollMarginTop: 80 }}>
+        <div ref={storesSectionRef} id="store-offers" className="scroll-mt-56 md:scroll-mt-32">
           <h2 className="text-white mb-1">Precios de “{detail.name}” en tiendas de México</h2>
           {!visibleOffers.length && (
             <p className="mb-2 text-sm text-neutral-300">No hay ofertas registradas para este juego.</p>

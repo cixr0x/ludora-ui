@@ -92,14 +92,14 @@ export function AboutLudoRadar() {
           <div className="flex flex-wrap gap-3 lg:col-span-2">
             <Link
               to={RADAR_PATH}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-fuchsia-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-fuchsia-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
+              className="radar-action"
             >
               Probar el descubridor
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link
               to="/search"
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-white/20 px-4 text-sm font-semibold text-neutral-100 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-neutral-100 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-300"
             >
               Explorar catálogo
             </Link>

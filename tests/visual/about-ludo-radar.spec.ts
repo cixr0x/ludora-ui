@@ -58,6 +58,12 @@ test("the footer opens the Ludo Radar About page and its catalog and discovery l
 
   await catalogLink.click({ timeout: 5000 });
   await expect(page).toHaveURL(/\/search$/);
+  const filters = page.getByRole("button", { name: "Filtros", exact: true });
+  if (page.viewportSize()!.width < 1024) {
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await filters.press("Enter");
+    await expect(filters).toHaveAttribute("aria-expanded", "true");
+  }
   await expect(content.getByText("Jugadores", { exact: true })).toBeVisible();
   await page.goBack();
 

@@ -12,7 +12,8 @@ test("landing row cover images round the actual image for non-square artwork", (
     source,
     /className="[^"]*max-w-full[^"]*max-h-full[^"]*rounded-\[4px\][^"]*object-contain[^"]*"/,
   );
-  assert.match(source, /className="relative flex items-center justify-center rounded-\[4px\] overflow-hidden mb-1\.5"/);
+  assert.match(source, /className="cover-well mb-2\.5"/);
+  assert.match(source, /<RowCoverImage cardSize=\{cardSize - 24\}/);
   assert.doesNotMatch(source, /<img[\s\S]*className="w-full h-full object-contain"/);
 });
 
