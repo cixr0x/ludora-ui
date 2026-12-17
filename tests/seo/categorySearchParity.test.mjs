@@ -351,7 +351,7 @@ test("an explicit semantic search still works when session storage cannot be wri
     await page.goto(`${origin}/search?ludoscopio=consulta`);
     await expect(page.getByText("Resultados para “consulta”", { exact: true })).toBeVisible();
     assert.equal(await page.getByText("Nueva coincidencia", { exact: true }).count(), 1);
-    await page.getByPlaceholder("Nombre, temática, mecánica…").fill("Nueva");
+    await page.getByPlaceholder("Nombre...").fill("Nueva");
     await page.waitForURL("**/search?q=Nueva");
     await expect(page.getByText("Nueva coincidencia", { exact: true })).toBeVisible();
     assert.equal(await page.getByText("Resultados para “consulta”", { exact: true }).count(), 1);

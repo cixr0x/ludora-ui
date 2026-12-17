@@ -467,7 +467,7 @@ test("the Explore switch opens the discovery hub and returns free-text results t
     await expect(page).toHaveURL(`${origin}/`);
 
     await page.goto(origin + "/categoria/7/estrategia");
-    await expect(page.getByPlaceholder("Nombre, temática, mecánica…")).toBeVisible();
+    await expect(page.getByPlaceholder("Nombre...")).toBeVisible();
     await expect(sections).toHaveCount(0);
     await page.getByRole("link", { name: "Explorar catálogo" }).click();
     await expect(contextSections.getByRole("link", { name: "Búsqueda manual", exact: true })).toHaveAttribute("aria-current", "page");

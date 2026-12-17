@@ -29,7 +29,7 @@ test("visible homepage category navigation enters the canonical landing before f
           assert.equal(new URL(page.url()).search, "");
           assert.equal(await page.locator("h1").textContent(), "Juegos de mesa de Estrategia");
           assert.equal(await page.locator("h1").isVisible(), false);
-          assert.equal(await page.getByPlaceholder("Nombre, temática, mecánica…").count(), 1);
+          assert.equal(await page.getByPlaceholder("Nombre...").count(), 1);
           assert.equal(await page.getByRole("button", { name: "Estrategia, desactivar filtro", exact: true }).count(), 1);
           await expect(page.locator('[aria-label="Resultados de juegos"] > a')).toHaveCount(49);
           assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), `https://www.ludoradar.mx${category}`);
@@ -60,7 +60,7 @@ test("sequential keyboard input keeps the full query, focus and caret across the
     for (const path of [category, `${category}/pagina/2`, "/search?category_ids=7"]) {
       await t.test(`typing from ${path}`, async () => {
         await page.goto(`${origin}${path}`); await page.waitForLoadState("networkidle");
-        const input = page.getByPlaceholder("Nombre, temática, mecánica…");
+        const input = page.getByPlaceholder("Nombre...");
         await input.click(); await page.keyboard.type("azul", { delay: 100 });
         const snapshot = await input.evaluate(element => ({ value: element.value, focused: document.activeElement === element,
           start: element.selectionStart, end: element.selectionEnd, url: location.pathname + location.search }));
@@ -83,7 +83,7 @@ test("sequential keyboard input keeps the full query, focus and caret across the
     for (const path of [category, `${category}/pagina/2`]) {
       await t.test(`composition from ${path}`, async () => {
         await page.goto(`${origin}${path}`); await page.waitForLoadState("networkidle");
-        const input = page.getByPlaceholder("Nombre, temática, mecánica…");
+        const input = page.getByPlaceholder("Nombre...");
         await input.click();
         await input.dispatchEvent("compositionstart", { data: "" });
         await page.keyboard.type("azul", { delay: 100 });
@@ -140,7 +140,7 @@ test("category publications hydrate crawlable initial slices before adopting ord
     const noJs = await browser.newContext({ javaScriptEnabled: false });
     const staticPage = await noJs.newPage();
     assert.equal((await staticPage.goto(`${origin}${category}`)).status(), 200);
-    assert.equal(await staticPage.getByPlaceholder("Nombre, temática, mecánica…").count(), 1, "published category must use Explore's search control");
+    assert.equal(await staticPage.getByPlaceholder("Nombre...").count(), 1, "published category must use Explore's search control");
     assert.equal(await staticPage.getByText("Cargando catálogo...", { exact: true }).count(), 1);
     assert.equal(await staticPage.locator('main [hidden] a[href^="/game/"]').count(), 48);
     assert.equal(await staticPage.locator('ul[aria-label="Juegos del catálogo"]').count(), 0, "separate category catalog presentation is removed");
@@ -208,12 +208,12 @@ test("editing category landing filters transitions to persistent noindex Search 
       { params: { category_ids: "7", players: "3" }, act: () => page.locator("aside").getByRole("button", { name: "3", exact: true }).first().click() },
       { params: { category_ids: "7", playtimes: "short" }, act: () => page.getByRole("button", { name: "Corta · <45m", exact: true }).click() },
       { params: { category_ids: "7", complexity_min: "3", complexity_max: "3" }, act: () => page.locator("aside").getByRole("button", { name: "3", exact: true }).last().click() },
-      { params: { category_ids: "7", q: "azul" }, act: () => page.getByPlaceholder("Nombre, temática, mecánica…").fill("azul") },
+      { params: { category_ids: "7", q: "azul" }, act: () => page.getByPlaceholder("Nombre...").fill("azul") },
       { params: {}, act: () => page.getByRole("button", { name: /^Borrar filtros \(/ }).click() },
     ];
     for (const scenario of scenarios) {
       await page.goto(`${origin}${category}/pagina/2`); await page.waitForLoadState("networkidle");
-      assert.equal(await page.getByPlaceholder("Nombre, temática, mecánica…").count(), 1);
+      assert.equal(await page.getByPlaceholder("Nombre...").count(), 1);
       await page.evaluate(() => sessionStorage.setItem("ludora:ludoscopio:session:v2", JSON.stringify({ prompt: "cached unrelated search", results: [] })));
       await scenario.act();
       await page.waitForURL(url => url.pathname === "/search");
@@ -227,7 +227,7 @@ test("editing category landing filters transitions to persistent noindex Search 
       if (scenario.params.players) assert.match(await page.locator("aside").getByRole("button", { name: "3", exact: true }).first().getAttribute("class"), /bg-fuchsia/);
       if (scenario.params.playtimes) assert.match(await page.getByRole("button", { name: "Corta · <45m", exact: true }).getAttribute("class"), /bg-fuchsia/);
       if (scenario.params.complexity_min) assert.match(await page.locator("aside").textContent(), /3 – 3/);
-      if (scenario.params.q) assert.equal(await page.getByPlaceholder("Nombre, temática, mecánica…").inputValue(), "azul");
+      if (scenario.params.q) assert.equal(await page.getByPlaceholder("Nombre...").inputValue(), "azul");
     }
     await page.goto(`${origin}${category}?players=3`);
     await page.waitForURL(url => url.pathname === "/search");

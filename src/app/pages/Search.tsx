@@ -639,7 +639,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   queryComposingRef.current = false;
                   if (categoryPage) handleTextQueryChange(event.currentTarget.value);
                 }}
-                placeholder="Nombre, temática, mecánica…"
+                placeholder="Nombre..."
                 className="bg-transparent text-sm text-white placeholder:text-neutral-600 outline-none w-full"
               />
               {query && (
