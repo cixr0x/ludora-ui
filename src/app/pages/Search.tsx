@@ -267,6 +267,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const restored = !requestedLudoscopioPrompt && !categoryPage && mode !== "ordinary" && !routedLudoscopio
     && (mode === "semantic" || (!requestedSort && !hasLudoscopioControlParams(routeParams))) ? completedLudoscopioSession : null;
   const ludoscopioPrompt = !categoryPage && mode !== "ordinary" ? routedLudoscopio?.prompt ?? restored?.prompt ?? "" : "";
+  const [themeDraft, setThemeDraft] = useState(ludoscopioPrompt);
   const restoredFilters = restored?.filters;
   const theme = routedLudoscopio ? routedLudoscopio.theme
     : restoredFilters ? restoredFilters.theme : restored?.prompt.slice(0, 250).trim() || null;
@@ -333,6 +334,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const failedPrompt = pendingPrompt ? null : promptError?.locationKey === location.key
     ? promptError.prompt : location.state?.ludoscopioFailedPrompt ?? null;
   const isLudoscopio = Boolean(ludoscopioPrompt || pendingPrompt || failedPrompt);
+  useEffect(() => {
+    setThemeDraft(pendingPrompt ?? failedPrompt ?? ludoscopioPrompt);
+  }, [failedPrompt, ludoscopioPrompt, pendingPrompt]);
   const showSortControl = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt;
   const sort = showSortControl ? requestedSort ?? "popularity" : undefined;
   const selectedPlaytimeRanges = useMemo(
@@ -482,6 +486,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
 
   const clearAll = () => {
     setQuery("");
+    setThemeDraft("");
     promptRequest.current?.abort();
     promptRequest.current = null;
     refinementRequest.current?.abort();
@@ -604,7 +609,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       <SiteHeader
         contextBar={
           <SearchContextBar radarActive={showExploreTabs ? isLudoscopio : undefined}>
-            <span className="text-neutral-600 text-sm">
+            <span role="status" className="text-neutral-600 text-sm">
               {isResultsLoading ? "· Cargando" : `· ${resultCountText}`}
             </span>
             {activeFilterCount > 0 && (
@@ -623,29 +628,69 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       <main className="w-full px-4 py-8 sm:px-6 lg:px-8 grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
         {/* Filters sidebar */}
         <aside className="space-y-6">
-          {/* Search box */}
+          {/* Search fields */}
           <div>
-            <label className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Buscar</label>
-            <div className="flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 focus-within:border-fuchsia-500/50 transition-colors">
-              <SearchIcon className="w-4 h-4 text-neutral-500 flex-none" />
-              <input
-                type="text"
-                ref={queryInputRef}
-                value={query}
-                maxLength={isLudoscopio ? 500 : undefined}
-                onChange={(e) => handleTextQueryChange(e.target.value)}
-                onCompositionStart={() => { queryComposingRef.current = true; }}
-                onCompositionEnd={(event) => {
-                  queryComposingRef.current = false;
-                  if (categoryPage) handleTextQueryChange(event.currentTarget.value);
-                }}
-                placeholder="Nombre..."
-                className="bg-transparent text-sm text-white placeholder:text-neutral-600 outline-none w-full"
-              />
-              {query && (
-                <button onClick={() => handleTextQueryChange("")} className="text-neutral-500 hover:text-white transition-colors">
-                  <X className="w-3.5 h-3.5" />
-                </button>
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="catalog-query" className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Buscar</label>
+                <div className="flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 focus-within:border-fuchsia-500/50 transition-colors">
+                  <SearchIcon className="w-4 h-4 text-neutral-500 flex-none" />
+                  <input
+                    id="catalog-query"
+                    type="text"
+                    ref={queryInputRef}
+                    value={query}
+                    maxLength={isLudoscopio ? 500 : undefined}
+                    onChange={(e) => handleTextQueryChange(e.target.value)}
+                    onCompositionStart={() => { queryComposingRef.current = true; }}
+                    onCompositionEnd={(event) => {
+                      queryComposingRef.current = false;
+                      if (categoryPage) handleTextQueryChange(event.currentTarget.value);
+                    }}
+                    placeholder="Nombre..."
+                    className="bg-transparent text-sm text-white placeholder:text-neutral-600 outline-none w-full min-w-0"
+                  />
+                  {query && (
+                    <button onClick={() => handleTextQueryChange("")} className="text-neutral-500 hover:text-white transition-colors">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              {showExploreTabs && (
+                <form
+                  aria-labelledby="explore-theme-label"
+                  className="min-w-0 flex-1"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const prompt = themeDraft.trim();
+                    if (!prompt || pendingPrompt) return;
+                    setThemeDraft(prompt);
+                    void handleLudoscopioSearch(prompt).catch(() => {});
+                  }}
+                >
+                  <label id="explore-theme-label" htmlFor="explore-theme" className="mb-2 block text-xs uppercase tracking-wider text-neutral-500">Temática</label>
+                  <div className="flex items-stretch gap-2 rounded-lg border border-neutral-800 bg-neutral-900 pl-2.5 focus-within:border-fuchsia-500/50">
+                    <input
+                      id="explore-theme"
+                      type="text"
+                      value={themeDraft}
+                      maxLength={500}
+                      readOnly={Boolean(pendingPrompt)}
+                      onChange={(event) => setThemeDraft(event.currentTarget.value)}
+                      placeholder="Ej. piratas"
+                      className="w-full min-w-0 bg-transparent py-2 text-sm text-white outline-none placeholder:text-neutral-500"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Buscar por temática"
+                      disabled={!themeDraft.trim() || Boolean(pendingPrompt)}
+                      className="shrink-0 rounded-r-lg border-l border-neutral-800 px-2 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/15 focus-visible:outline-fuchsia-400 disabled:opacity-50"
+                    >
+                      Buscar
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
             <LudoscopioCallout className="mt-3" />

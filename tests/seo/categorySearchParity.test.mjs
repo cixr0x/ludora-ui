@@ -62,14 +62,19 @@ async function categoryParitySnapshot(page) {
   const isExplore = new URL(page.url()).pathname === "/search";
   const exploreSwitch = page.getByRole("navigation", { name: exploreSwitchLabel, exact: true, includeHidden: true });
   const catalogSort = page.getByRole("combobox", { name: "Ordenar por", exact: true, includeHidden: true });
+  const themeSearch = page.getByRole("form", { name: "Temática", exact: true, includeHidden: true });
   if (isExplore) {
     await expect(exploreSwitch).toBeVisible();
     await expect(catalogSort).toHaveValue("popularity");
+    await expect(themeSearch).toBeVisible();
   } else {
     await expect(exploreSwitch).toHaveCount(0);
     await expect(catalogSort).toHaveCount(0);
+    await expect(themeSearch).toHaveCount(0);
   }
-  return visibleUi(page, isExplore ? [`nav[aria-label="${exploreSwitchLabel}"]`, 'label[for="catalog-sort"]'] : []);
+  return visibleUi(page, isExplore ? [
+    `nav[aria-label="${exploreSwitchLabel}"]`, 'label[for="catalog-sort"]', 'form[aria-labelledby="explore-theme-label"]',
+  ] : []);
 }
 
 function categoryParityRequests(path, requests) {
@@ -99,6 +104,85 @@ const emptyFilters = {
   complexityMin: null, complexityMax: null, categoryIds: [], mechanicIds: [],
   theme: null, exactTitle: null, query: null,
 };
+
+test("Explore submits Temática by Enter or button and restores its draft from cached results", { timeout: 30000 }, async () => {
+  const server = await startFixtureServer({ catalog: true });
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  let releaseFailure;
+  const holdFailure = new Promise(resolve => { releaseFailure = resolve; });
+  try {
+    const width = 320;
+    const page = await browser.newPage({ viewport: { width, height: 760 } });
+    await configure(page);
+    const submissions = [];
+    await page.route("**/api/items/ludoscopio", async route => {
+      assert.equal(route.request().method(), "POST");
+      const submission = route.request().postDataJSON();
+      submissions.push(submission);
+      if (submissions.length === 1) {
+        await holdFailure;
+        return route.fulfill({ status: 503 });
+      }
+      return route.fulfill({ json: {
+        data: [{ ...item, id: 126, canonical_name_es: `Coincidencia de ${submission.prompt}` }],
+        meta: { filters: { ...emptyFilters, theme: submission.prompt } },
+      } });
+    });
+
+    await page.goto(`${origin}/search`);
+    const name = page.getByPlaceholder("Nombre...", { exact: true });
+    const theme = page.getByRole("textbox", { name: "Temática", exact: true });
+    const submit = page.getByRole("button", { name: "Buscar por temática", exact: true });
+    await expect(theme).toBeVisible();
+    await expect(name).toBeVisible();
+    await expect(submit).toBeVisible();
+    const nameBox = await name.boundingBox();
+    const themeBox = await theme.boundingBox();
+    const submitBox = await submit.boundingBox();
+    assert.ok(nameBox && themeBox && submitBox);
+    assert.ok(nameBox.x + nameBox.width <= themeBox.x && themeBox.x + themeBox.width <= submitBox.x);
+    assert.ok(submitBox.x + submitBox.width <= width && themeBox.width >= 60 && nameBox.width >= 60);
+    await theme.fill("   ");
+    await expect(submit).toBeDisabled();
+    await theme.press("Enter");
+
+    await theme.fill("  piratas  ");
+    await theme.press("Enter");
+    await expect(page.getByText("Consultando Ludo Radar...", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "· Cargando" })).toBeVisible();
+    await expect(submit).toBeDisabled();
+    releaseFailure();
+    await expect(page.getByRole("alert")).toHaveText(/No se pudo consultar Ludo Radar/);
+    await expect(theme).toHaveValue("piratas");
+    await page.getByRole("button", { name: "Reintentar", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Coincidencia de piratas", exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "· 1 resultado" })).toBeVisible();
+    await expect(page).toHaveURL(`${origin}/search`);
+
+    await page.reload();
+    await expect(theme).toHaveValue("piratas");
+    await expect(page.getByText("Resultados para “piratas”", { exact: true })).toBeVisible();
+    await page.goto(origin);
+    await page.goto(`${origin}/search`);
+    assert.equal(await page.evaluate(() => history.state?.usr ?? null), null);
+    await expect(theme).toHaveValue("piratas");
+    await expect(page.getByRole("link", { name: "Coincidencia de piratas", exact: true })).toBeVisible();
+
+    const sections = page.getByRole("navigation", { name: exploreSwitchLabel });
+    await sections.getByRole("link", { name: "Búsqueda manual", exact: true }).click();
+    await expect(theme).toHaveValue("");
+    await expect(page.getByText("Resultados para “piratas”", { exact: true })).toHaveCount(0);
+
+    await theme.fill("  bosque  ");
+    await submit.click();
+    await expect(page.getByRole("link", { name: "Coincidencia de bosque", exact: true })).toBeVisible();
+    await expect(theme).toHaveValue("bosque");
+    await page.getByRole("button", { name: /^Borrar filtros \(/ }).click();
+    await expect(theme).toHaveValue("");
+    await expect(page.getByText("Juego 001", { exact: true })).toBeVisible();
+    assert.deepEqual(submissions, [{ prompt: "piratas" }, { prompt: "piratas" }, { prompt: "bosque" }]);
+  } finally { releaseFailure(); await browser.close(); await server.close(); }
+});
 
 test("catalog and category cards display the localized cover, names, and available stats on narrow screens", { timeout: 30000 }, async () => {
   const server = await startFixtureServer({ catalog: true });
