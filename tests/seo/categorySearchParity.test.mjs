@@ -153,6 +153,11 @@ test("Explore applies Temática below Nombre as a manual filter and restores it 
     const manualTab = sections.getByRole("link", { name: "Búsqueda manual", exact: true });
     const radarTab = sections.getByRole("link", { name: "Ludo Radar", exact: true });
     const cards = page.locator('[aria-label="Resultados de juegos"] > a');
+    const activeFilters = page.getByRole("group", { name: "Filtros activos", exact: true });
+    const themeChip = value => activeFilters.getByRole("button", {
+      name: `Temática · ${value}, desactivar filtro`, exact: true,
+    });
+    const categoryChip = activeFilters.getByRole("button", { name: "Estrategia, desactivar filtro", exact: true });
     await expect(theme).toBeVisible();
     await expect(name).toBeVisible();
     await expect(submit).toBeVisible();
@@ -186,6 +191,8 @@ test("Explore applies Temática below Nombre as a manual filter and restores it 
     releaseFailure();
     await expect(page.getByRole("alert")).toHaveText(/No se pudo buscar por temática/);
     await expect(theme).toHaveValue("piratas");
+    await expect(themeChip("piratas")).toHaveAttribute("aria-pressed", "true");
+    await expect(categoryChip).toBeVisible();
     await page.getByRole("button", { name: "Reintentar", exact: true }).click();
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toHaveAccessibleName("Coincidencia de piratas");
@@ -196,6 +203,7 @@ test("Explore applies Temática below Nombre as a manual filter and restores it 
 
     await page.reload();
     await expect(theme).toHaveValue("piratas");
+    await expect(themeChip("piratas")).toBeVisible();
     await expect(name).toHaveValue("azul");
     await expect(cards.first()).toHaveAccessibleName("Coincidencia de piratas");
     await expect(manualTab).toHaveAttribute("aria-current", "page");
@@ -206,21 +214,45 @@ test("Explore applies Temática below Nombre as a manual filter and restores it 
     await expect(cards.first()).toHaveAccessibleName("Coincidencia de piratas");
 
     await theme.fill("  bosque  ");
+    await expect(themeChip("piratas")).toBeVisible();
+    await expect(themeChip("bosque")).toHaveCount(0);
     await submit.click();
     await expect.poll(() => submissions.at(-1)?.filters.theme).toBe("bosque");
-    await page.getByRole("button", { name: "Quitar temática", exact: true }).click();
+    await themeChip("bosque").click();
     releaseStale();
+    await expect(themeChip("bosque")).toHaveCount(0);
+    await expect(categoryChip).toBeVisible();
     await expect(theme).toHaveValue("");
     await expect(sort).toHaveValue("title");
     await expect(page.getByText("Juego 001", { exact: true })).toBeVisible();
     await expect(page.getByText("Coincidencia de bosque", { exact: true })).toHaveCount(0);
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { ...catalogParams, q: "naves" });
 
-    await page.goto(`${origin}/search?${new URLSearchParams({ theme: "espacio" })}`);
-    await expect(cards.first()).toHaveAccessibleName("Coincidencia de espacio");
+    const longTheme = "extraordinariamente".repeat(10);
+    await page.goto(`${origin}/search?${new URLSearchParams({ theme: longTheme })}`);
+    await expect(cards.first()).toHaveAccessibleName(`Coincidencia de ${longTheme}`);
+    await expect(activeFilters.getByRole("button")).toHaveCount(1);
+    const longThemeChip = themeChip(longTheme);
+    await expect(longThemeChip).toBeVisible();
+    const [panelBox, chipBox, resultBox] = await Promise.all([
+      activeFilters.boundingBox(), longThemeChip.boundingBox(), cards.first().boundingBox(),
+    ]);
+    assert.ok(panelBox && chipBox && resultBox);
+    assert.ok(panelBox.y + panelBox.height <= resultBox.y, "active filters appear above the results");
+    assert.ok(
+      chipBox.x > panelBox.x && chipBox.x + chipBox.width < panelBox.x + panelBox.width
+        && panelBox.x + panelBox.width <= width,
+      "the chip fits inside the panel on a narrow screen",
+    );
+    assert.ok(await longThemeChip.locator("span").evaluate(label => {
+      const lines = document.createRange();
+      lines.selectNodeContents(label);
+      return lines.getClientRects().length > 1;
+    }), "the theme label wraps onto multiple lines");
     await expect(manualTab).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Borrar filtros (1)", exact: true }).click();
     await expect(page).toHaveURL(`${origin}/search`);
+    await expect(activeFilters).toHaveCount(0);
     await expect(theme).toHaveValue("");
     await expect(page.getByText("Juego 001", { exact: true })).toBeVisible();
 
@@ -247,7 +279,7 @@ test("Explore applies Temática below Nombre as a manual filter and restores it 
       { filters: combined }, { filters: combined }, { filters: combined },
       { filters: { ...combined, query: "naves" } },
       { filters: { ...combined, query: "naves", theme: "bosque" } },
-      { filters: { ...defaults, theme: "espacio" } },
+      { filters: { ...defaults, theme: longTheme } },
     ]);
   } finally { releaseFailure(); releaseStale(); await browser.close(); await server.close(); }
 });

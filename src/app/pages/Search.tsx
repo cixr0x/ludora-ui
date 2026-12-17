@@ -224,11 +224,13 @@ function useThemeSearchGames(filters: LudoscopioFilters | null) {
 
 function Toggle({
   active,
+  className = "",
   label,
   onClick,
   removable = false,
 }: {
   active: boolean;
+  className?: string;
   label: string;
   onClick: () => void;
   removable?: boolean;
@@ -245,10 +247,10 @@ function Toggle({
         active
           ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40"
           : "bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-white hover:border-neutral-700"
-      }`}
+      } ${className}`}
     >
-      <span>{label}</span>
-      {showRemoveIcon && <X aria-hidden="true" className="h-3 w-3 text-fuchsia-200" />}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+      {showRemoveIcon && <X aria-hidden="true" className="h-3 w-3 shrink-0 text-fuchsia-200" />}
     </button>
   );
 }
@@ -380,7 +382,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   useEffect(() => {
     setThemeDraft(manualTheme);
   }, [manualTheme]);
-  const showSortControl = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt && !manualTheme;
+  const showManualThemeFilter = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt;
+  const showManualThemeChip = showManualThemeFilter && Boolean(manualTheme);
+  const showSortControl = showManualThemeFilter && !manualTheme;
   const usesCatalogResults = !isLudoscopio && !manualTheme;
   const sort = showSortControl ? requestedSort ?? "popularity" : undefined;
   const selectedPlaytimeRanges = useMemo(
@@ -460,6 +464,10 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       }
       return current;
     }, { replace: true });
+  };
+  const clearManualTheme = () => {
+    setThemeDraft("");
+    updateControl({ theme: null });
   };
   const changePlayers = (value: number) => {
     const next = players === value ? null : value;
@@ -735,7 +743,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   )}
                 </div>
               </div>
-              {showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt && (
+              {showManualThemeFilter && (
                 <form
                   aria-labelledby="explore-theme-label"
                   className="min-w-0"
@@ -762,10 +770,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                       <button
                         type="button"
                         aria-label="Quitar temática"
-                        onClick={() => {
-                          setThemeDraft("");
-                          updateControl({ theme: null });
-                        }}
+                        onClick={clearManualTheme}
                         className="text-neutral-500 hover:text-white"
                       >
                         <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -966,13 +971,23 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
             </ul>
             <CatalogPagination model={categoryPage} />
           </div>}
-          {(activeCategoryOptions.length > 0 || activeMechanicOptions.length > 0) && (
+          {(activeCategoryOptions.length > 0 || activeMechanicOptions.length > 0 || showManualThemeChip) && (
             <div
-              aria-label="Filtros de categoría y mecánica activos"
+              role="group"
+              aria-labelledby="active-filters-label"
               className="mb-5 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3"
             >
-              <p className="mb-2 text-xs uppercase tracking-wider text-neutral-500">Filtros activos</p>
+              <p id="active-filters-label" className="mb-2 text-xs uppercase tracking-wider text-neutral-500">Filtros activos</p>
               <div className="flex flex-wrap gap-1.5">
+                {showManualThemeChip && (
+                  <Toggle
+                    className="max-w-full text-left"
+                    label={`Temática · ${manualTheme}`}
+                    active
+                    removable
+                    onClick={clearManualTheme}
+                  />
+                )}
                 {activeCategoryOptions.map((category) => (
                   <Toggle
                     key={`active-category-${category.id}`}
