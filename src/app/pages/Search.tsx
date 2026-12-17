@@ -50,6 +50,8 @@ const PLAYTIME_OPTIONS: { key: PlaytimeKey; label: string; range: [number, numbe
 
 const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6];
 const SEARCH_PAGE_SIZE = 60;
+const MAX_SEARCH_NAME_LENGTH = 500;
+const MAX_THEME_LENGTH = 250;
 
 type LudoscopioSearchState = Pick<LudoscopioFilters, "theme" | "exactTitle"> & { prompt: string };
 type LudoscopioSession = { prompt: string; filters?: LudoscopioFilters; results: CatalogSearchResult[] };
@@ -73,7 +75,7 @@ interface QueryInputHandoff {
 
 function useCatalogSearchGames(
   request: CatalogSearchRequest,
-  isLudoscopio: boolean,
+  enabled: boolean,
 ): {
   filterOptions: CatalogFilterOptions;
   games: CatalogSearchResult[];
@@ -116,8 +118,9 @@ function useCatalogSearchGames(
   }, []);
 
   useEffect(() => {
-    if (isLudoscopio) {
+    if (!enabled) {
       loadSequenceRef.current += 1;
+      setGames([]);
       setIsLoading(false);
       setIsLoadingMore(false);
       setHasMore(false);
@@ -155,10 +158,10 @@ function useCatalogSearchGames(
       isActive = false;
       window.clearTimeout(timeout);
     };
-  }, [request, isLudoscopio]);
+  }, [request, enabled]);
 
   const loadMore = useCallback(() => {
-    if (isLudoscopio || isLoading || isLoadingMore || !hasMore) return;
+    if (!enabled || isLoading || isLoadingMore || !hasMore) return;
 
     const sequence = loadSequenceRef.current;
     setIsLoadingMore(true);
@@ -177,9 +180,46 @@ function useCatalogSearchGames(
       .finally(() => {
         if (loadSequenceRef.current === sequence) setIsLoadingMore(false);
       });
-  }, [hasMore, isLoading, isLoadingMore, nextOffset, request, isLudoscopio]);
+  }, [enabled, hasMore, isLoading, isLoadingMore, nextOffset, request]);
 
   return { filterOptions, games, hasMore, isLoading, isLoadingMore, loadMore };
+}
+
+function useThemeSearchGames(filters: LudoscopioFilters | null) {
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState<{
+    filters: LudoscopioFilters;
+    attempt: number;
+    results: CatalogSearchResult[] | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!filters) return;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      loadLudoscopioCatalogGames({ filters }, controller.signal)
+        .then(({ results }) => {
+          if (!controller.signal.aborted) setResponse({ filters, attempt, results });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResponse({ filters, attempt, results: null });
+        });
+    }, filters.query ? 250 : 0);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [attempt, filters]);
+
+  const current = response?.filters === filters && response.attempt === attempt ? response : null;
+  return {
+    games: current?.results ?? [],
+    isLoading: Boolean(filters && !current),
+    hasError: current?.results === null,
+    retry: () => setAttempt(currentAttempt => currentAttempt + 1),
+  };
 }
 
 function Toggle({
@@ -234,7 +274,7 @@ function ThemeFilter({
         <input
           className="mt-1 block w-full rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-sm text-white"
           value={draft}
-          maxLength={250}
+          maxLength={MAX_THEME_LENGTH}
           onChange={(event) => setDraft(event.target.value)}
         />
       </label>
@@ -261,16 +301,18 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const ludoscopioParam = routeParams.get("ludoscopio")?.trim();
   const requestedLudoscopioPrompt = ludoscopioParam && ludoscopioParam !== "open"
     ? ludoscopioParam : routeParams.get("ludoscopioPrompt")?.trim();
+  const manualTheme = showExploreTabs && !categoryPage && !requestedLudoscopioPrompt
+    ? (routeParams.get("theme") ?? "").trim().slice(0, MAX_THEME_LENGTH).trimEnd() : "";
   const requestedSort = parseCatalogSort(routeParams.get("sort"));
   const mode = location.state?.exploreResultMode;
-  const routedLudoscopio = location.state?.ludoscopioSearch as LudoscopioSearchState | undefined;
-  const restored = !requestedLudoscopioPrompt && !categoryPage && mode !== "ordinary" && !routedLudoscopio
+  const routedLudoscopio = manualTheme ? undefined : location.state?.ludoscopioSearch as LudoscopioSearchState | undefined;
+  const restored = !requestedLudoscopioPrompt && !manualTheme && !categoryPage && mode !== "ordinary" && !routedLudoscopio
     && (mode === "semantic" || (!requestedSort && !hasLudoscopioControlParams(routeParams))) ? completedLudoscopioSession : null;
   const ludoscopioPrompt = !categoryPage && mode !== "ordinary" ? routedLudoscopio?.prompt ?? restored?.prompt ?? "" : "";
-  const [themeDraft, setThemeDraft] = useState(ludoscopioPrompt);
+  const [themeDraft, setThemeDraft] = useState(manualTheme);
   const restoredFilters = restored?.filters;
   const theme = routedLudoscopio ? routedLudoscopio.theme
-    : restoredFilters ? restoredFilters.theme : restored?.prompt.slice(0, 250).trim() || null;
+    : restoredFilters ? restoredFilters.theme : restored?.prompt.slice(0, MAX_THEME_LENGTH).trim() || null;
   const exactTitle = routedLudoscopio ? routedLudoscopio.exactTitle : restoredFilters?.exactTitle ?? null;
   const searchParams = useMemo(() => {
     if (categoryPage?.category) return new URLSearchParams({ category_ids: String(categoryPage.category.id) });
@@ -289,6 +331,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     [exactTitle, ludoscopioPrompt, searchParams, theme],
   );
   const requestedTextQuery = searchParams.get("q")?.trim() ?? "";
+  const isThemeNameTooLong = Boolean(manualTheme && requestedTextQuery.length > MAX_SEARCH_NAME_LENGTH);
   const [queryHandoff] = useState<QueryInputHandoff | null>(() => {
     const handoff = location.state?.exploreQueryInput;
     return !categoryPage && typeof handoff?.value === "string" && handoff.value.trim() === requestedTextQuery ? handoff : null;
@@ -331,13 +374,14 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   const refinementRequest = useRef<AbortController | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<{ prompt: string; locationKey: string } | null>(null);
-  const failedPrompt = pendingPrompt ? null : promptError?.locationKey === location.key
+  const failedPrompt = pendingPrompt || manualTheme ? null : promptError?.locationKey === location.key
     ? promptError.prompt : location.state?.ludoscopioFailedPrompt ?? null;
   const isLudoscopio = Boolean(ludoscopioPrompt || pendingPrompt || failedPrompt);
   useEffect(() => {
-    setThemeDraft(pendingPrompt ?? failedPrompt ?? ludoscopioPrompt);
-  }, [failedPrompt, ludoscopioPrompt, pendingPrompt]);
-  const showSortControl = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt;
+    setThemeDraft(manualTheme);
+  }, [manualTheme]);
+  const showSortControl = showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt && !manualTheme;
+  const usesCatalogResults = !isLudoscopio && !manualTheme;
   const sort = showSortControl ? requestedSort ?? "popularity" : undefined;
   const selectedPlaytimeRanges = useMemo(
     () =>
@@ -360,8 +404,33 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   );
   const { filterOptions, games, hasMore, isLoading, isLoadingMore, loadMore } = useCatalogSearchGames(
     searchRequest,
-    isLudoscopio,
+    usesCatalogResults,
   );
+  const themeFilters = useMemo<LudoscopioFilters | null>(() => {
+    if (!manualTheme || isThemeNameTooLong) return null;
+    const [minimum, maximum] = controls.complexity;
+    const hasComplexity = minimum !== 1 || maximum !== 5;
+    const selectedPlaytimes = controls.playtimes as PlaytimeKey[];
+    // The catalog filters by the full interval between the selected durations.
+    const playtimeFilter = selectedPlaytimes.includes("short") && selectedPlaytimes.includes("long")
+      ? PLAYTIME_OPTIONS.map(option => option.key) : selectedPlaytimes;
+    return {
+      players: controls.players,
+      playtimes: playtimeFilter,
+      durationMin: null,
+      durationMax: null,
+      complexityMin: hasComplexity ? minimum : null,
+      complexityMax: hasComplexity ? maximum : null,
+      categoryIds: [...activeCategories].sort((left, right) => left - right),
+      mechanicIds: [...activeMechanics].sort((left, right) => left - right),
+      suggestedCategoryIds: [],
+      suggestedMechanicIds: [],
+      theme: manualTheme,
+      exactTitle: null,
+      query: requestedTextQuery || null,
+    };
+  }, [activeCategories, activeMechanics, controls, isThemeNameTooLong, manualTheme, requestedTextQuery]);
+  const themeSearch = useThemeSearchGames(themeFilters);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const categoryOptions = useMemo(() => filterOptions.categories, [filterOptions.categories]);
@@ -465,14 +534,14 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   }, [ludoscopioFilters, ludoscopioPrompt, refinementAttempt, refinementKey, saveLudoscopioSession, setSearchParams]);
 
   const results: Array<CatalogSearchResult & { canonicalPath?: string }> = isLudoscopio
-    ? (hasCurrentResults ? completedLudoscopioSession?.results ?? [] : []) : games;
+    ? (hasCurrentResults ? completedLudoscopioSession?.results ?? [] : []) : manualTheme ? themeSearch.games : games;
   const hasComplexityFilter = ludoscopioFilters
     ? ludoscopioFilters.complexityMin !== null || ludoscopioFilters.complexityMax !== null
     : complexity[0] !== 1 || complexity[1] !== 5;
 
   const activeFilterCount =
     (query.trim() ? 1 : 0) +
-    (ludoscopioPrompt || pendingPrompt || failedPrompt ? 1 : 0) +
+    (manualTheme || ludoscopioPrompt || pendingPrompt || failedPrompt ? 1 : 0) +
     (ludoscopioFilters?.durationMin != null ? 1 : 0) +
     (ludoscopioFilters?.durationMax != null ? 1 : 0) +
     activeCategories.size +
@@ -481,8 +550,8 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     playtimes.size +
     (hasComplexityFilter ? 1 : 0);
   const isLudoscopioLoading = Boolean(pendingPrompt || (needsRefinement && !showRefinementError));
-  const isResultsLoading = isLudoscopio ? isLudoscopioLoading : isLoading;
-  const resultCountText = `${results.length}${!isLudoscopio && hasMore ? "+" : ""} resultado${results.length !== 1 ? "s" : ""}`;
+  const isResultsLoading = isLudoscopio ? isLudoscopioLoading : manualTheme ? themeSearch.isLoading : isLoading;
+  const resultCountText = `${results.length}${usesCatalogResults && hasMore ? "+" : ""} resultado${results.length !== 1 ? "s" : ""}`;
 
   const clearAll = () => {
     setQuery("");
@@ -492,9 +561,12 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     refinementRequest.current?.abort();
     setPendingPrompt(null);
     setPromptError(null);
-    setCompletedLudoscopioSession(null);
-    clearLudoscopioSessionCache();
+    if (isLudoscopio || requestedLudoscopioPrompt) {
+      setCompletedLudoscopioSession(null);
+      clearLudoscopioSessionCache();
+    }
     const nextParams = writeLudoscopioControlParams(searchParams, readLudoscopioControlParams(new URLSearchParams(), null, null));
+    nextParams.delete("theme");
     setSearchParams(nextParams, { replace: true, state: { exploreResultMode: "ordinary", ludoscopioSearch: null } });
   };
 
@@ -538,6 +610,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
       setSearchParams(
         (currentParams) => {
           currentParams.delete("sort");
+          currentParams.delete("theme");
           return writeLudoscopioControlParams(currentParams, session.filters);
         },
         { replace: true, state: {
@@ -548,7 +621,10 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
     } catch (error) {
       if (controller.signal.aborted) return;
       if (fromUrl) {
-        setSearchParams(searchParams, { replace: true, state: { ludoscopioFailedPrompt: prompt } });
+        setSearchParams(currentParams => {
+          currentParams.delete("theme");
+          return currentParams;
+        }, { replace: true, state: { ludoscopioFailedPrompt: prompt } });
       } else {
         setPromptError({ prompt, locationKey: location.key });
       }
@@ -559,7 +635,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
         setPendingPrompt(null);
       }
     }
-  }, [categoryPage, location.key, navigate, saveLudoscopioSession, searchParams, setSearchParams]);
+  }, [categoryPage, location.key, navigate, saveLudoscopioSession, setSearchParams]);
 
   const updateLudoscopioSearch = (values: Partial<Pick<LudoscopioSearchState, "theme" | "exactTitle">>) => {
     setSearchParams(new URLSearchParams(searchParams), { replace: true, state: {
@@ -583,7 +659,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
   }, [handleLudoscopioSearch, requestedLudoscopioPrompt]);
 
   useEffect(() => {
-    if (isLudoscopio || !hasMore || isResultsLoading) return;
+    if (!usesCatalogResults || !hasMore || isResultsLoading) return;
 
     const target = loadMoreRef.current;
     if (!target || typeof IntersectionObserver === "undefined") return;
@@ -597,7 +673,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
 
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMore, isLudoscopio, isResultsLoading, loadMore]);
+  }, [hasMore, isResultsLoading, loadMore, usesCatalogResults]);
 
   return (
     <div
@@ -630,8 +706,8 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
         <aside className="space-y-6">
           {/* Search fields */}
           <div>
-            <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1">
+            <div className="grid gap-3">
+              <div className="min-w-0">
                 <label htmlFor="catalog-query" className="block text-xs uppercase tracking-wider text-neutral-500 mb-2">Buscar</label>
                 <div className="flex items-center gap-2 bg-neutral-900 border border-neutral-800 rounded-lg px-3 py-2 focus-within:border-fuchsia-500/50 transition-colors">
                   <SearchIcon className="w-4 h-4 text-neutral-500 flex-none" />
@@ -640,7 +716,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                     type="text"
                     ref={queryInputRef}
                     value={query}
-                    maxLength={isLudoscopio ? 500 : undefined}
+                    maxLength={isLudoscopio || manualTheme ? MAX_SEARCH_NAME_LENGTH : undefined}
+                    aria-invalid={isThemeNameTooLong || undefined}
+                    aria-describedby={isThemeNameTooLong ? "catalog-theme-name-error" : undefined}
                     onChange={(e) => handleTextQueryChange(e.target.value)}
                     onCompositionStart={() => { queryComposingRef.current = true; }}
                     onCompositionEnd={(event) => {
@@ -657,16 +735,16 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   )}
                 </div>
               </div>
-              {showExploreTabs && (
+              {showExploreTabs && !isLudoscopio && !requestedLudoscopioPrompt && (
                 <form
                   aria-labelledby="explore-theme-label"
-                  className="min-w-0 flex-1"
+                  className="min-w-0"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    const prompt = themeDraft.trim();
-                    if (!prompt || pendingPrompt) return;
-                    setThemeDraft(prompt);
-                    void handleLudoscopioSearch(prompt).catch(() => {});
+                    const value = themeDraft.trim();
+                    if (!value || value === manualTheme) return;
+                    setThemeDraft(value);
+                    updateControl({ theme: value });
                   }}
                 >
                   <label id="explore-theme-label" htmlFor="explore-theme" className="mb-2 block text-xs uppercase tracking-wider text-neutral-500">Temática</label>
@@ -675,16 +753,28 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                       id="explore-theme"
                       type="text"
                       value={themeDraft}
-                      maxLength={500}
-                      readOnly={Boolean(pendingPrompt)}
+                      maxLength={MAX_THEME_LENGTH}
                       onChange={(event) => setThemeDraft(event.currentTarget.value)}
                       placeholder="Ej. piratas"
                       className="w-full min-w-0 bg-transparent py-2 text-sm text-white outline-none placeholder:text-neutral-500"
                     />
+                    {manualTheme && (
+                      <button
+                        type="button"
+                        aria-label="Quitar temática"
+                        onClick={() => {
+                          setThemeDraft("");
+                          updateControl({ theme: null });
+                        }}
+                        className="text-neutral-500 hover:text-white"
+                      >
+                        <X aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="submit"
                       aria-label="Buscar por temática"
-                      disabled={!themeDraft.trim() || Boolean(pendingPrompt)}
+                      disabled={!themeDraft.trim() || themeDraft.trim() === manualTheme}
                       className="shrink-0 rounded-r-lg border-l border-neutral-800 px-2 text-xs font-medium text-fuchsia-300 hover:bg-fuchsia-500/15 focus-visible:outline-fuchsia-400 disabled:opacity-50"
                     >
                       Buscar
@@ -965,15 +1055,21 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
               </div>
             </div>
           )}
-          {failedPrompt || showRefinementError ? (
+          {isThemeNameTooLong ? (
+            <p id="catalog-theme-name-error" role="alert" className="rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3 text-sm text-red-300">
+              Para buscar por temática, el nombre debe tener {MAX_SEARCH_NAME_LENGTH} caracteres o menos.
+            </p>
+          ) : failedPrompt || showRefinementError || themeSearch.hasError ? (
             <div role="alert" className="rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-3">
-              <p className="text-sm text-red-300">No se pudo consultar Ludo Radar.</p>
+              <p className="text-sm text-red-300">
+                {themeSearch.hasError ? "No se pudo buscar por temática." : "No se pudo consultar Ludo Radar."}
+              </p>
               <button
                 type="button"
                 className="mt-2 text-sm text-fuchsia-300 hover:text-fuchsia-200"
                 onClick={() => failedPrompt
                   ? void handleLudoscopioSearch(failedPrompt).catch(() => {})
-                  : retryRefinement(attempt => attempt + 1)}
+                  : themeSearch.hasError ? themeSearch.retry() : retryRefinement(attempt => attempt + 1)}
               >
                 Reintentar
               </button>
@@ -981,7 +1077,9 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
           ) : isResultsLoading ? (
             <div className="flex flex-col items-center justify-center py-24 gap-3 border border-dashed border-neutral-800 rounded-xl">
               <Dices className="w-10 h-10 text-neutral-700" />
-              <p className="text-neutral-500 text-sm">{isLudoscopioLoading ? "Consultando Ludo Radar..." : "Cargando catálogo..."}</p>
+              <p className="text-neutral-500 text-sm">
+                {isLudoscopioLoading ? "Consultando Ludo Radar..." : "Cargando catálogo..."}
+              </p>
             </div>
           ) : results.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 gap-3 border border-dashed border-neutral-800 rounded-xl">
@@ -1003,7 +1101,7 @@ export function Search({ categoryPage, showExploreTabs = false }: { categoryPage
                   />
                 ))}
               </div>
-              {!isLudoscopio && (
+              {usesCatalogResults && (
                 <div
                   ref={loadMoreRef}
                   aria-live="polite"
