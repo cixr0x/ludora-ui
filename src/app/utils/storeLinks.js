@@ -1,12 +1,15 @@
 export function storeOfferUrl(offer) {
-  return [
-    offer?.affiliate_link,
-    offer?.source_url,
-    offer?.source_listing_url,
-    offer?.store_website_url,
-  ]
-    .map(normalizeHttpUrl)
-    .find(Boolean);
+  return storeOfferLink(offer).url;
+}
+
+export function storeOfferLink(offer) {
+  const affiliateUrl = normalizeHttpUrl(offer?.affiliate_link);
+  if (affiliateUrl) return { url: affiliateUrl, isAffiliateLink: true };
+  return {
+    url: normalizeHttpUrl(offer?.source_url)
+      ?? normalizeHttpUrl(offer?.source_listing_url)
+      ?? normalizeHttpUrl(offer?.store_website_url),
+  };
 }
 
 export function hasStoreOfferLinks(stores) {

@@ -5,6 +5,7 @@ import { startFixtureServer } from "./fixture-server.mjs";
 import { item, offer } from "./fixtures.mjs";
 
 const staleOfferWarning = "Este dato tiene más de 48 horas sin actualizarse";
+const disclosure = "Ludo Radar puede recibir una comisión si compras a través de algunos de estos enlaces.";
 
 test("real browser hydration retains SSR offers and relationships then refreshes price and JSON-LD together", { timeout: 60000 }, async () => {
   const server = await startFixtureServer();
@@ -18,7 +19,8 @@ test("real browser hydration retains SSR offers and relationships then refreshes
       { store_name: "Tienda Actualizada", availability: "available", refreshed_date: "2026-09-08T06:00:00.001Z", language: "en" },
       { store_name: "Tienda Límite", availability: "available", refreshed_date: boundary, language: null },
       { store_name: "Tienda Agotada", availability: "out_of_stock", refreshed_date: justStale },
-      { store_name: "Tienda de Paquetes", availability: "unknown", refreshed_date: justStale, is_bundle: true, language: "en" },
+      { store_name: "Tienda de Paquetes", availability: "unknown", refreshed_date: justStale, is_bundle: true, language: "en",
+        affiliate_link: "https://affiliate.example/bundle" },
       { store_name: "Tienda No Disponible", availability: "unavailable", refreshed_date: justStale, language: "fr" },
       { store_name: "Tienda Sin Fecha", availability: "available", refreshed_date: null },
       { store_name: "Tienda Fecha Inválida", availability: "available", refreshed_date: "invalid" },
@@ -53,6 +55,7 @@ test("real browser hydration retains SSR offers and relationships then refreshes
       offers: JSON.parse(document.getElementById("product-structured-data").textContent)["@graph"][0].offers,
     }));
     const before = await snapshot();
+    assert.ok(!before.text.includes(disclosure));
     assert.match(before.text, /\$350\.00/);
     assert.equal(before.offers[0].price, 350);
     assert.ok(before.links.includes("/game/852/juego-relacionado"));
@@ -92,16 +95,19 @@ test("real browser hydration retains SSR offers and relationships then refreshes
 
     const originalUrl = page.url();
     const allOffers = await snapshot();
+    assert.equal(allOffers.text.split(disclosure).length - 1, 1);
     const apiRequestsBeforeFilter = apiRequests;
     const cards = offers.getByRole("link", { name: /^Ver oferta de/ });
     await language.selectOption("en");
     await expect(cards).toHaveCount(2);
     await expect(cards).toContainText(["Tienda Actualizada", "Tienda de Paquetes"]);
     await expect(offers.getByRole("heading", { name: "Paquetes" })).toBeVisible();
+    await expect(offers).toContainText(disclosure);
     assert.deepEqual((await snapshot()).offers, allOffers.offers);
     await language.selectOption("es");
     await expect(cards).toHaveCount(4);
     await expect(offers.getByRole("heading", { name: "Paquetes" })).toHaveCount(0);
+    await expect(offers).not.toContainText(disclosure);
     await language.selectOption("");
     await expect(cards).toHaveCount(8);
     assert.deepEqual(await snapshot(), allOffers);

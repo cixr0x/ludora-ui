@@ -286,19 +286,31 @@ function StoreCard({ store, itemId, freshnessCheckedAt }: { store: StoreEntry; i
   );
 }
 
-function StoreOfferList({ offers, itemId, freshnessCheckedAt }: {
+function StoreOfferList({ offers, itemId, freshnessCheckedAt, publicationDate }: {
   offers: StoreEntry[];
   itemId: number;
   freshnessCheckedAt: number | undefined;
+  publicationDate?: Date;
 }) {
   const [language, setLanguage] = useState("");
-  if (!offers.length) return null;
-
   const filteredOffers = language ? offers.filter((store) => store.language === language) : offers;
+  const disclaimer = (
+    <p className="mb-4 text-xs text-neutral-400">
+      La versión, edición o idioma disponible puede variar según la tienda.{" "}
+      {publicationDate && <>Comparación publicada: <time dateTime={publicationDate.toISOString()}>
+        {publicationDate.toISOString().slice(0, 16).replace("T", " ")} UTC
+      </time>. </>}
+      Los precios y la disponibilidad pueden cambiar. Confírmalos en la tienda.
+      {filteredOffers.some((store) => store.isAffiliateLink) &&
+        " Ludo Radar puede recibir una comisión si compras a través de algunos de estos enlaces."}
+    </p>
+  );
+  if (!offers.length) return disclaimer;
+
   const singleStoreOffers = filteredOffers.filter((store) => !store.isBundle);
   const bundleStoreOffers = filteredOffers.filter((store) => store.isBundle);
 
-  return (
+  const cards = (
     <div className="flex max-w-2xl flex-col gap-2">
       <label htmlFor="store-offer-language" className="mb-2 flex items-center gap-2 text-sm font-medium text-neutral-300">
         Idioma
@@ -333,6 +345,7 @@ function StoreOfferList({ offers, itemId, freshnessCheckedAt }: {
       )}
     </div>
   );
+  return <>{disclaimer}{cards}</>;
 }
 
 export function GameDetail() {
@@ -831,14 +844,13 @@ export function GameDetail() {
           {!visibleOffers.length && (
             <p className="mb-2 text-sm text-neutral-300">No hay ofertas registradas para este juego.</p>
           )}
-          <p className="mb-4 text-xs text-neutral-400">
-            La versión, edición o idioma disponible puede variar según la tienda.{" "}
-            {publicationDate && <>Comparación publicada: <time dateTime={publicationDate.toISOString()}>
-              {publicationDate.toISOString().slice(0, 16).replace("T", " ")} UTC
-            </time>. </>}
-            Los precios y la disponibilidad pueden cambiar. Confírmalos en la tienda.
-          </p>
-          <StoreOfferList key={itemId} offers={visibleOffers} itemId={itemId} freshnessCheckedAt={offerFreshnessCheckedAt} />
+          <StoreOfferList
+            key={itemId}
+            offers={visibleOffers}
+            itemId={itemId}
+            freshnessCheckedAt={offerFreshnessCheckedAt}
+            publicationDate={publicationDate}
+          />
         </div>
 
         {/* ── You might also like ──────────────────────────────────────── */}

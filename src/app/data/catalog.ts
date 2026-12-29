@@ -21,7 +21,7 @@ import {
 import { isExpansionItem, positiveInteger } from "../utils/expansionDisplay.js";
 import { withLudoscopioSuggestionDefaults } from "../utils/ludoscopioFilters.js";
 import { formatStorePrice } from "../utils/priceFormat.js";
-import { storeDisplayName, storeOfferUrl } from "../utils/storeLinks.js";
+import { storeDisplayName, storeOfferLink, storeOfferUrl } from "../utils/storeLinks.js";
 import { storeAvailabilityRank, storeAvailabilityState } from "../utils/storeAvailability.js";
 import { tiktokTutorialFromUrl, youtubeIdFromUrl } from "../utils/tutorialLinks.js";
 import {
@@ -404,7 +404,7 @@ function mapOffer(offer: ApiOffer, game: Game): StoreEntry {
     storeUpdatedAt: offer.store_updated_at ?? null,
     listingUrl: storeOfferUrl({ source_url: offer.source_url, source_listing_url: offer.source_listing_url }) ?? null,
     name: storeDisplayName(offer.store_name, offer.store_platform),
-    url: storeOfferUrl(offer),
+    ...storeOfferLink(offer),
     country: offer.store_country || "MX",
     image: offer.image_url || game.image,
     gameTitle: offer.game_title || game.name,

@@ -34,6 +34,7 @@ export interface StoreEntry {
   listingUrl?: string | null;
   name: string;
   url?: string;
+  isAffiliateLink?: boolean;
   country: string;
   image: string;
   gameTitle: string;

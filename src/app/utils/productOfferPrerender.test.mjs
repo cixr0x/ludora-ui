@@ -5,8 +5,10 @@ import test from "node:test";
 import { createServer } from "vite";
 import { item, offer, publishedAt, jsonScript, visibleText } from "../../../tests/seo/fixtures.mjs";
 
+const disclosure = "Ludo Radar puede recibir una comisión si compras a través de algunos de estos enlaces.";
+
 test("actual product SSR keeps comparison facts, embedded data and individual offers consistent", async t => {
-  const vite = await createServer({ root: fileURLToPath(new URL("../../../", import.meta.url)), server: { middlewareMode: true }, appType: "custom" });
+  const vite = await createServer({ root: fileURLToPath(new URL("../../../", import.meta.url)), server: { middlewareMode: true, hmr: false }, appType: "custom" });
   const template = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const originalError = console.error;
   console.error = (message, ...args) => {
@@ -52,10 +54,35 @@ test("actual product SSR keeps comparison facts, embedded data and individual of
       const affiliate = "https://affiliate.example/dixit?tag=ludo&ref=abc%2F123";
       const html = render([{ ...offer, affiliate_link: affiliate }]);
       assert.ok(html.includes('href="https://affiliate.example/dixit?tag=ludo&amp;ref=abc%2F123"'));
+      assert.ok(visibleText(html).includes("Confírmalos en la tienda. " + disclosure));
       const store = jsonScript(html, "ludo-radar-prerender-data").product.stores[0];
       assert.equal(store.url, affiliate);
       assert.equal(store.listingUrl, offer.source_url);
       assert.equal(jsonScript(html, "product-structured-data")["@graph"][0].offers[0].url, offer.source_url);
+    });
+
+    await t.test("the existing comparison disclaimer covers all affiliate offers once, including bundles", () => {
+      const bundle = { ...offer, id: 11, is_bundle: true, affiliate_link: "https://affiliate.example/bundle" };
+      for (const group of [[bundle], [bundle, { ...offer, affiliate_link: "https://affiliate.example/game" }]]) {
+        const html = render(group);
+        const paragraph = html.match(/<p [^>]*>La versión, edición o idioma disponible[^]*?<\/p>/)?.[0];
+        assert.ok(paragraph);
+        assert.ok(visibleText(paragraph).includes("Confírmalos en la tienda. " + disclosure));
+        assert.equal(visibleText(html).split(disclosure).length - 1, 1);
+        assert.ok(html.indexOf(paragraph) < html.indexOf('id="store-offer-language"'));
+      }
+    });
+
+    await t.test("fallback links and hidden affiliates do not trigger a disclosure", () => {
+      const html = render([
+        { ...offer, affiliate_link: "javascript:alert(1)" },
+        { ...offer, id: 11, affiliate_link: "   " },
+        { ...offer, id: 12, affiliate_link: null },
+        { ...offer, id: 13, store_active: false, affiliate_link: "https://affiliate.example/hidden" },
+        { ...offer, id: 14, listing_status: "PENDING", affiliate_link: "https://affiliate.example/pending" },
+      ]);
+      assert.ok(!visibleText(html).includes(disclosure));
+      assert.equal(jsonScript(html, "ludo-radar-prerender-data").product.stores[0].url, offer.source_url);
     });
 
     const cases = [
@@ -77,6 +104,7 @@ test("actual product SSR keeps comparison facts, embedded data and individual of
       const html = render(fixture.offers ?? [{ ...offer, ...fixture.change }]);
       const text = visibleText(html);
       assert.match(text, fixture.text);
+      assert.ok(!text.includes(disclosure));
       if (fixture.badge) assert.match(html, fixture.badge);
       if (fixture.name === "unknown availability and language") {
         assert.doesNotMatch(text, /Idioma por confirmar|\bES\b|\bEN\b/);
