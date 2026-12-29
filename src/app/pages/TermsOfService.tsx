@@ -49,7 +49,7 @@ export function TermsOfService() {
           Términos de Servicio
         </h1>
         <p className="mt-4 text-sm leading-6 text-neutral-400">
-          Última actualización: 21 de agosto de 2026
+          Última actualización: 29 de diciembre de 2026
         </p>
 
         <div className="mt-8 space-y-4 text-base leading-7 text-neutral-300">
@@ -142,7 +142,11 @@ export function TermsOfService() {
 
           <LegalSection title="1.5 Relaciones comerciales">
             <p>
-              Ludo Radar actualmente no recibe comisiones de afiliado, pagos por referido, patrocinios,
+              Algunos enlaces a tiendas son enlaces de afiliado. Si compras a través de uno de ellos,
+              Ludo Radar puede recibir una comisión.
+            </p>
+            <p>
+              Ludo Radar actualmente no recibe otros pagos por referido, patrocinios,
               productos gratis, descuentos, publicidad, colocación pagada ni otra compensación por
               mostrar o enlazar productos.
             </p>

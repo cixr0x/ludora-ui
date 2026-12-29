@@ -49,7 +49,7 @@ export function PrivacyPolicy() {
           Aviso de Privacidad
         </h1>
         <p className="mt-4 text-sm leading-6 text-neutral-400">
-          Última actualización: 21 de agosto de 2026
+          Última actualización: 29 de diciembre de 2026
         </p>
 
         <div className="mt-10 space-y-8">
@@ -132,7 +132,10 @@ export function PrivacyPolicy() {
 
           <LegalSection title="2.5 Terceros">
             <p>Ludo Radar no vende datos personales y no comparte datos personales para publicidad comportamental.</p>
-            <p>Ludo Radar no participa actualmente en redes de afiliados ni recibe compensación por enlaces a tiendas.</p>
+            <p>
+              Algunos enlaces a tiendas son enlaces de afiliado. Si compras a través de uno de ellos,
+              Ludo Radar puede recibir una comisión.
+            </p>
             <p>
               El formulario de contacto no envía información a proveedores externos de correo,
               soporte o tickets.

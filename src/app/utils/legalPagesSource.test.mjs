@@ -41,3 +41,12 @@ test("legal pages use shared public layout and published documentation content",
   assert.match(termsSource, /Para preguntas sobre estos T(?:e|\u00e9)rminos/u);
   assert.doesNotMatch(termsSource, /Contenido pendiente de revisi(?:o|\u00f3)n legal/u);
 });
+
+test("terms and privacy notice disclose possible affiliate commissions consistently", () => {
+  const disclosure = "Algunos enlaces a tiendas son enlaces de afiliado. Si compras a través de uno de ellos, Ludo Radar puede recibir una comisión.";
+  for (const [page, section] of [["TermsOfService", "1.5 Relaciones comerciales"], ["PrivacyPolicy", "2.5 Terceros"]]) {
+    const text = source(`../pages/${page}.tsx`).replace(/\s+/g, " ");
+    assert.ok(text.split(section)[1]?.split("</LegalSection>")[0].includes(disclosure), page);
+    assert.doesNotMatch(text, /no recibe comisiones de afiliado|no participa actualmente en redes de afiliados/);
+  }
+});
