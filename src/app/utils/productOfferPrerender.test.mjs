@@ -48,6 +48,16 @@ test("actual product SSR keeps comparison facts, embedded data and individual of
       assert.equal(product.aggregateRating, undefined);
     });
 
+    await t.test("affiliate links target the offer card while structured data retains the listing URL", () => {
+      const affiliate = "https://affiliate.example/dixit?tag=ludo&ref=abc%2F123";
+      const html = render([{ ...offer, affiliate_link: affiliate }]);
+      assert.ok(html.includes('href="https://affiliate.example/dixit?tag=ludo&amp;ref=abc%2F123"'));
+      const store = jsonScript(html, "ludo-radar-prerender-data").product.stores[0];
+      assert.equal(store.url, affiliate);
+      assert.equal(store.listingUrl, offer.source_url);
+      assert.equal(jsonScript(html, "product-structured-data")["@graph"][0].offers[0].url, offer.source_url);
+    });
+
     const cases = [
       { name: "zero offers", offers: [], text: /No hay ofertas registradas para este juego/, badge: null, schema: [] },
       { name: "hidden store", change: { store_active: false }, text: /No hay ofertas registradas para este juego/, schema: [] },

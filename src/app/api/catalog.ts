@@ -20,6 +20,7 @@ export interface ApiOffer {
   store_country?: string;
   source_url?: string;
   source_listing_url?: string;
+  affiliate_link?: string | null;
   game_title: string;
   image_url?: string;
   price?: string | number | null;

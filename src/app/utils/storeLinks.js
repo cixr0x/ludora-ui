@@ -1,5 +1,6 @@
 export function storeOfferUrl(offer) {
   return [
+    offer?.affiliate_link,
     offer?.source_url,
     offer?.source_listing_url,
     offer?.store_website_url,

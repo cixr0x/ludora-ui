@@ -5,6 +5,13 @@ import * as storeLinks from "./storeLinks.js";
 
 const { storeDisplayName, storeOfferUrl } = storeLinks;
 
+test("storeOfferUrl keeps the usual fallback for null, blank and unsafe affiliate links", () => {
+  const source_url = "https://store.example/products/azul";
+  for (const affiliate_link of [null, "  ", "invalid", "javascript:alert(1)"]) {
+    assert.equal(storeOfferUrl({ affiliate_link, source_url }), source_url);
+  }
+});
+
 test("storeOfferUrl prefers the product URL over listing and store URLs", () => {
   assert.equal(
     storeOfferUrl({
